@@ -1,0 +1,293 @@
+<!DOCTYPE html>
+<html lang="ru" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head('Управление жюри')}"></head>
+<body>
+<div th:replace="~{fragments/layout :: navbar}"></div>
+
+<div class="admin-shell">
+    <aside th:replace="~{fragments/layout :: adminSidebar('jury')}"></aside>
+
+    <main class="admin-content">
+        <div th:replace="~{fragments/layout :: alerts}"></div>
+
+        <!-- ══════════════════════════════════════════════
+             PAGE HEADER
+        ══════════════════════════════════════════════ -->
+        <div class="page-header" style="display:flex;justify-content:space-between;align-items:center;margin-bottom:1.5rem;">
+            <div>
+                <h1 style="margin:0;">Управление жюри</h1>
+                <p style="margin:0.25rem 0 0;color:var(--muted);">Назначение членов жюри и распределение команд по пулам</p>
+            </div>
+            <!-- Mode badge -->
+            <div th:if="${selectedHackathon != null}">
+                <span th:if="${selectedHackathon.juryMode.name() == 'ALL_EVALUATE_ALL'}"
+                      class="badge badge-info" style="font-size:0.85rem;padding:0.4rem 0.8rem;">
+                    Режим: Все оценивают всех
+                </span>
+                <span th:if="${selectedHackathon.juryMode.name() == 'POOLS'}"
+                      class="badge badge-warning" style="font-size:0.85rem;padding:0.4rem 0.8rem;">
+                    Режим: Пулы
+                </span>
+            </div>
+        </div>
+
+        <!-- ══════════════════════════════════════════════
+             HACKATHON SELECTOR
+        ══════════════════════════════════════════════ -->
+        <div class="card" style="margin-bottom:1.5rem;">
+            <form method="get" th:action="@{/admin/jury}"
+                  style="display:flex;flex-wrap:wrap;gap:0.75rem;align-items:flex-end;">
+                <div class="form-group" style="flex:1;min-width:220px;margin:0;">
+                    <label for="hackathonSelect">Хакатон</label>
+                    <select id="hackathonSelect" name="hackathonId" class="form-control"
+                            onchange="this.form.submit()">
+                        <option value="">— Выберите хакатон —</option>
+                        <option th:each="h : ${hackathons}"
+                                th:value="${h.id}"
+                                th:text="${h.title}"
+                                th:selected="${selectedHackathon != null and selectedHackathon.id == h.id}">
+                        </option>
+                    </select>
+                </div>
+                <button type="submit" class="btn btn-primary">Выбрать</button>
+            </form>
+        </div>
+
+        <!-- ══════════════════════════════════════════════
+             NO HACKATHON SELECTED
+        ══════════════════════════════════════════════ -->
+        <div th:if="${selectedHackathon == null}"
+             class="alert alert-info" style="text-align:center;padding:2rem;">
+            Выберите хакатон для управления жюри.
+        </div>
+
+        <!-- ══════════════════════════════════════════════
+             MAIN CONTENT (hackathon selected)
+        ══════════════════════════════════════════════ -->
+        <div th:if="${selectedHackathon != null}">
+
+            <!-- ─────────────────────────────────────────
+                 GRANT JURY ROLE
+            ───────────────────────────────────────── -->
+            <div class="card" style="margin-bottom:1.5rem;">
+                <h2 style="margin:0 0 1rem;">Добавить члена жюри</h2>
+
+                <div th:if="${candidates == null or candidates.isEmpty()}"
+                     class="alert alert-info" style="margin:0;">
+                    Нет доступных кандидатов (все подходящие пользователи уже в жюри или имеют конфликт интересов).
+                </div>
+
+                <form th:if="${candidates != null and !candidates.isEmpty()}"
+                      method="post" th:action="@{/admin/jury/grant}"
+                      style="display:flex;flex-wrap:wrap;gap:0.75rem;align-items:flex-end;">
+                    <input type="hidden" name="hackathonId" th:value="${selectedHackathon.id}">
+
+                    <div class="form-group" style="flex:1;min-width:260px;margin:0;">
+                        <label for="candidateSelect">Кандидат</label>
+                        <select id="candidateSelect" name="userId" class="form-control" required>
+                            <option value="">— Выберите пользователя —</option>
+                            <option th:each="c : ${candidates}"
+                                    th:value="${c.id}"
+                                    th:text="${c.fullName + ' (' + c.email + ')'}">
+                            </option>
+                        </select>
+                    </div>
+
+                    <button type="submit" class="btn btn-success">
+                        ＋ Назначить жюри
+                    </button>
+                </form>
+            </div>
+
+            <!-- ─────────────────────────────────────────
+                 JURY MODE INFO BANNER
+            ───────────────────────────────────────── -->
+            <div th:if="${selectedHackathon.juryMode.name() == 'ALL_EVALUATE_ALL'}"
+                 class="alert alert-info" style="display:flex;align-items:center;gap:0.6rem;margin-bottom:1.5rem;">
+                <span style="font-size:1.2rem;">ℹ</span>
+                <span>
+                    Режим <strong>«Все оценивают все»</strong>:
+                    каждый член жюри оценивает все команды хакатона.
+                    Распределение по пулам не используется.
+                </span>
+            </div>
+
+            <!-- ─────────────────────────────────────────
+                 JURY MEMBERS TABLE
+            ───────────────────────────────────────── -->
+            <div class="card" style="margin-bottom:1.5rem;">
+                <h2 style="margin:0 0 1rem;">
+                    Члены жюри
+                    <span class="badge badge-muted" style="font-size:0.8rem;" th:text="${juryMembers.size()}">0</span>
+                </h2>
+
+                <div th:if="${juryMembers == null or juryMembers.isEmpty()}"
+                     class="alert alert-info" style="margin:0;">
+                    Жюри ещё не назначено для данного хакатона.
+                </div>
+
+                <div th:if="${juryMembers != null and !juryMembers.isEmpty()}" class="table-wrap">
+                    <table>
+                        <thead>
+                        <tr>
+                            <th>#</th>
+                            <th>ФИО</th>
+                            <th>E-mail</th>
+                            <th th:if="${selectedHackathon.juryMode.name() == 'POOLS'}">
+                                Команд в пуле
+                            </th>
+                            <th>Конфликты</th>
+                            <th>Действия</th>
+                        </tr>
+                        </thead>
+                        <tbody>
+                        <tr th:each="j, jStat : ${juryMembers}">
+                            <td th:text="${jStat.count}" style="color:var(--muted);"></td>
+
+                            <td>
+                                <a th:href="@{/admin/users/{id}(id=${j.id})}"
+                                   th:text="${j.fullName}" style="font-weight:600;"></a>
+                            </td>
+
+                            <td>
+                                <span th:text="${j.email}" style="font-size:0.9rem;"></span>
+                            </td>
+
+                            <!-- Assigned teams count — POOLS mode only -->
+                            <td th:if="${selectedHackathon.juryMode.name() == 'POOLS'}">
+                                <span th:with="assigned=${poolAssignments != null ? poolAssignments[j.id] : null}"
+                                      th:text="${assigned != null ? assigned.size() : 0}"
+                                      class="badge"
+                                      th:classappend="${(assigned != null ? assigned.size() : 0) == 0} ? 'badge-muted' : 'badge-info'">
+                                </span>
+                            </td>
+
+                            <!-- Conflict of interest count -->
+                            <td>
+                                <span th:with="conflictCount=${0}">
+                                    <span th:if="${conflictCount == 0}" class="badge badge-muted">0</span>
+                                </span>
+                            </td>
+
+                            <!-- Revoke action -->
+                            <td>
+                                <form method="post" th:action="@{/admin/jury/revoke}"
+                                      style="display:inline;"
+                                      onsubmit="return confirm('Снять роль жюри у ' + this.dataset.name + '?')"
+                                      th:data-name="${j.fullName}">
+                                    <input type="hidden" name="juryId"      th:value="${j.id}">
+                                    <input type="hidden" name="hackathonId" th:value="${selectedHackathon.id}">
+                                    <button type="submit" class="btn btn-sm btn-danger">Снять</button>
+                                </form>
+                            </td>
+                        </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div><!-- /jury members card -->
+
+            <!-- ─────────────────────────────────────────
+                 POOL ASSIGNMENT SECTION (POOLS mode only)
+            ───────────────────────────────────────── -->
+            <div th:if="${selectedHackathon.juryMode.name() == 'POOLS' and juryMembers != null and !juryMembers.isEmpty()}">
+
+                <h2 style="margin:0 0 1rem;">Распределение по пулам</h2>
+
+                <!-- Warning if any jury member has an empty pool -->
+                <div th:with="emptyPoolExists=${false}">
+                    <div th:each="j : ${juryMembers}"
+                         th:with="assigned=${poolAssignments != null ? poolAssignments[j.id] : null}">
+                        <div th:if="${assigned == null or assigned.isEmpty()}"
+                             class="alert alert-warning"
+                             th:text="'⚠ Член жюри «' + ${j.fullName} + '» не имеет назначенных команд в пуле.'">
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Per-jury pool card -->
+                <div th:each="j : ${juryMembers}" class="card" style="margin-bottom:1.25rem;">
+
+                    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:0.75rem;">
+                        <div>
+                            <strong th:text="${j.fullName}"></strong>
+                            <span style="color:var(--muted);font-size:0.9rem;" th:text="' · ' + ${j.email}"></span>
+                            <!-- Conflict badge -->
+                            <span th:if="${j.conflictDeclarations != null and !j.conflictDeclarations.isEmpty()}"
+                                  class="badge badge-warning" style="margin-left:0.5rem;"
+                                  th:text="'⚠ ' + ${j.conflictDeclarations.size()} + ' конфликт(а)'">
+                            </span>
+                        </div>
+                        <span th:with="assigned=${poolAssignments != null ? poolAssignments[j.id] : null}"
+                              class="badge badge-info"
+                              th:text="${(assigned != null ? assigned.size() : 0)} + ' команд'">
+                        </span>
+                    </div>
+
+                    <!-- Assigned teams list -->
+                    <div th:with="assigned=${poolAssignments != null ? poolAssignments[j.id] : null}">
+                        <div th:if="${assigned == null or assigned.isEmpty()}"
+                             style="color:var(--muted);font-size:0.9rem;margin-bottom:0.75rem;">
+                            Команды ещё не назначены.
+                        </div>
+
+                        <div th:if="${assigned != null and !assigned.isEmpty()}"
+                             style="display:flex;flex-wrap:wrap;gap:0.4rem;margin-bottom:0.75rem;">
+                            <span th:each="t : ${assigned}"
+                                  style="display:inline-flex;align-items:center;gap:0.3rem;
+                                         background:var(--surface2,#f1f5f9);border-radius:4px;
+                                         padding:0.2rem 0.5rem;font-size:0.85rem;">
+                                <span th:text="${t.name}"></span>
+                                <!-- Remove from pool button -->
+                                <form method="post" th:action="@{/admin/jury/unassign-pool}" style="margin:0;">
+                                    <input type="hidden" name="juryId"      th:value="${j.id}">
+                                    <input type="hidden" name="teamId"      th:value="${t.id}">
+                                    <input type="hidden" name="hackathonId" th:value="${selectedHackathon.id}">
+                                    <button type="submit"
+                                            class="btn btn-sm btn-danger"
+                                            style="padding:0 0.35rem;line-height:1.3;font-size:0.75rem;"
+                                            th:title="'Убрать «' + ${t.name} + '» из пула'"
+                                            onclick="return confirm('Убрать команду из пула?')">✕</button>
+                                </form>
+                            </span>
+                        </div>
+                    </div>
+
+                    <!-- Add team to pool -->
+                    <form method="post" th:action="@{/admin/jury/assign-pool}"
+                          style="display:flex;flex-wrap:wrap;gap:0.5rem;align-items:flex-end;">
+                        <input type="hidden" name="juryId"      th:value="${j.id}">
+                        <input type="hidden" name="hackathonId" th:value="${selectedHackathon.id}">
+
+                        <div class="form-group" style="flex:1;min-width:200px;margin:0;">
+                            <label th:for="'teamSelect-' + ${j.id}">Добавить команду в пул</label>
+                            <select th:id="'teamSelect-' + ${j.id}"
+                                    name="teamId" class="form-control" required>
+                                <option value="">— Выберите команду —</option>
+                                <option th:each="t : ${teams}"
+                                        th:value="${t.id}"
+                                        th:with="assigned=${poolAssignments != null ? poolAssignments[j.id] : null},
+                                                 alreadyIn=${assigned != null and #lists.contains(assigned.![id], t.id)},
+                                                 hasConflict=${false}"
+                                        th:disabled="${alreadyIn}"
+                                        th:classappend="${hasConflict} ? 'text-warning'"
+                                        th:text="${t.name + (alreadyIn ? ' (уже в пуле)' : '')}">
+                                </option>
+                            </select>
+                        </div>
+
+                        <button type="submit" class="btn btn-primary">
+                            ＋ В пул
+                        </button>
+                    </form>
+
+                </div><!-- /per-jury card -->
+
+            </div><!-- /POOLS section -->
+
+        </div><!-- /selectedHackathon != null -->
+
+    </main>
+</div><!-- /admin-shell -->
+
+</body>
+</html>

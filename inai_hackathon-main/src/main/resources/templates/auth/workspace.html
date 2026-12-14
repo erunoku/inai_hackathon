@@ -1,0 +1,31 @@
+<!DOCTYPE html>
+<html lang="ru" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head('Выбор рабочего пространства')}"></head>
+<body>
+<div th:replace="~{fragments/layout :: navbar}"></div>
+<main class="container" style="max-width:720px;">
+    <div class="card">
+        <h1 class="card-title">Выберите рабочее пространство</h1>
+        <p style="color:var(--muted);">У вас назначено несколько ролей. Выберите кабинет для работы:</p>
+        <div class="grid grid-2">
+            <a th:if="${roles.contains(T(kg.inai.hackathon.entity.enums.Role).ADMIN)}" th:href="@{/admin}" class="tile">
+                <div class="tile-val">Админ</div>
+                <div class="tile-lbl">Управление хакатонами, распределение, результаты, журнал</div>
+            </a>
+            <a th:if="${roles.contains(T(kg.inai.hackathon.entity.enums.Role).MENTOR)}" th:href="@{/mentor/room}" class="tile">
+                <div class="tile-val">Ментор</div>
+                <div class="tile-lbl">Комната ментора, проверка заявок и отсев команд</div>
+            </a>
+            <a th:if="${roles.contains(T(kg.inai.hackathon.entity.enums.Role).JURY)}" th:href="@{/jury/teams}" class="tile">
+                <div class="tile-val">Жюри</div>
+                <div class="tile-lbl">Оценка допущенных команд по критериям</div>
+            </a>
+            <a th:href="@{/dashboard}" class="tile">
+                <div class="tile-val">Участник</div>
+                <div class="tile-lbl">Кабинет участника, команда и отправка работы</div>
+            </a>
+        </div>
+    </div>
+</main>
+</body>
+</html>

@@ -1,0 +1,104 @@
+<!DOCTYPE html>
+<html lang="ru" xmlns:th="http://www.thymeleaf.org" xmlns:sec="http://www.thymeleaf.org/extras/spring-security">
+<head th:replace="~{fragments/layout :: head('Главная')}"></head>
+<body>
+<div th:replace="~{fragments/layout :: navbar}"></div>
+
+<main class="container">
+    <div th:replace="~{fragments/layout :: alerts}"></div>
+
+    <section class="hero" th:if="${featuredHackathon != null}">
+        <div class="hero-inner">
+            <div>
+                <div class="hero-eyebrow">
+                    <span>FIN-FUTURE 2026</span>
+                    <span>·</span>
+                    <span th:text="${featuredHackathon.status.label}">Статус</span>
+                </div>
+                <h1 th:text="${featuredHackathon.title}">FIN-FUTURE 2026: Искусственный интеллект в финансах</h1>
+                <p class="hero-subtitle" th:text="${featuredHackathon.shortDescription}"></p>
+
+                <div class="hero-meta">
+                    <div class="hero-meta-item">
+                        <span class="hero-meta-label">Дедлайн подачи</span>
+                        <span class="hero-meta-value" th:text="${timeUtils.formatBishkek(featuredHackathon.submitDeadline)}"></span>
+                    </div>
+                    <div class="hero-meta-item">
+                        <span class="hero-meta-label">Формат</span>
+                        <span class="hero-meta-value" th:text="'Команды до ' + ${featuredHackathon.maxTeamSize} + ' чел.'"></span>
+                    </div>
+                    <div class="hero-meta-item">
+                        <span class="hero-meta-label">Место</span>
+                        <span class="hero-meta-value">INAI.KG · Бишкек</span>
+                    </div>
+                </div>
+
+                <div class="hero-actions">
+                    <a sec:authorize="isAnonymous()" th:href="@{/register}" class="btn btn-primary">Зарегистрироваться</a>
+                    <a sec:authorize="isAnonymous()" th:href="@{/login}" class="btn btn-outline">Войти в кабинет</a>
+                    <a sec:authorize="isAuthenticated()" th:href="@{/hackathons/{id}(id=${featuredHackathon.id})}"
+                       class="btn btn-primary">Подробнее о хакатоне</a>
+                    <a th:href="@{/leaderboard}" class="btn btn-outline">Лидерборд</a>
+                </div>
+            </div>
+
+            <aside class="hero-visual" aria-label="Ключевая информация о хакатоне">
+                <div class="hero-visual-title">AI &amp; FinTech · Ключевые параметры</div>
+                <div class="hero-stat-list">
+                    <div class="hero-stat">
+                        <span>Тема</span>
+                        <strong>ИИ в финансах</strong>
+                    </div>
+                    <div class="hero-stat">
+                        <span>Участники</span>
+                        <strong>8–11 кл. и 1–2 к.</strong>
+                    </div>
+                    <div class="hero-stat">
+                        <span>Организатор</span>
+                        <strong>INAI.KG</strong>
+                    </div>
+                    <div class="hero-stat">
+                        <span>Оценка</span>
+                        <strong>Менторы + Жюри</strong>
+                    </div>
+                </div>
+            </aside>
+        </div>
+    </section>
+
+    <section class="hero" th:if="${featuredHackathon == null}">
+        <div class="hero-eyebrow">INAI.KG · FIN-FUTURE 2026</div>
+        <h1>Сейчас нет активных хакатонов</h1>
+        <p class="hero-subtitle">Следите за обновлениями — скоро появятся новые соревнования по искусственному интеллекту в финансах.</p>
+        <div class="hero-actions">
+            <a th:href="@{/about}" class="btn btn-outline">О платформе</a>
+            <a th:href="@{/leaderboard}" class="btn btn-primary">Лидерборд</a>
+        </div>
+    </section>
+
+    <section th:if="${activeHackathons.size() > 1}" style="margin-bottom:1.5rem;">
+        <h2 style="margin-bottom:1rem;">Активные хакатоны</h2>
+        <div class="grid grid-2">
+            <div class="card card-interactive" th:each="h : ${activeHackathons}">
+                <span class="badge badge-info" th:text="${h.status.label}">Статус</span>
+                <h3 class="card-title" th:text="${h.title}" style="margin-top:0.65rem;"></h3>
+                <p th:text="${h.shortDescription}" style="color:var(--muted);"></p>
+                <p style="font-size:0.86rem;color:var(--muted);margin-bottom:1rem;">
+                    Дедлайн подачи: <strong style="color:var(--text);" th:text="${timeUtils.formatBishkek(h.submitDeadline)}"></strong> (Asia/Bishkek)
+                </p>
+                <a sec:authorize="isAnonymous()" th:href="@{/register}" class="btn btn-sm btn-primary">Зарегистрироваться</a>
+                <a sec:authorize="isAuthenticated()" th:href="@{/hackathons/{id}(id=${h.id})}" class="btn btn-sm btn-primary">Подробнее</a>
+            </div>
+        </div>
+    </section>
+
+    <section class="card">
+        <h2 class="card-title">Партнёры платформы</h2>
+        <pre style="white-space:pre-wrap;font-family:inherit;margin:0;color:var(--muted);" th:text="${partnersText}"></pre>
+    </section>
+</main>
+
+<div th:replace="~{fragments/layout :: footer}"></div>
+<div th:replace="~{fragments/layout :: floatingSupport}"></div>
+</body>
+</html>

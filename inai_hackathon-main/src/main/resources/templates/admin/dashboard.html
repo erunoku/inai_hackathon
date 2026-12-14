@@ -1,0 +1,151 @@
+<!DOCTYPE html>
+<html lang="ru" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head('Дашборд администратора')}"></head>
+<body>
+<div th:replace="~{fragments/layout :: navbar}"></div>
+<div class="admin-shell">
+    <aside th:replace="~{fragments/layout :: adminSidebar('dashboard')}"></aside>
+    <main class="admin-content">
+        <div th:replace="~{fragments/layout :: alerts}"></div>
+
+        <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:1rem;margin-bottom:1rem;">
+            <h1 style="margin:0;">Дашборд администратора</h1>
+            <div style="display:flex;gap:0.5rem;align-items:center;">
+                <form method="get" th:action="@{/admin}">
+                    <select name="hackathonId" class="form-control" onchange="this.form.submit()">
+                        <option th:each="h : ${hackathons}" th:value="${h.id}" th:text="${h.title}"
+                                th:selected="${selectedHackathon != null and h.id == selectedHackathon.id}"></option>
+                    </select>
+                </form>
+                <a th:href="@{/admin/hackathons/new}" class="btn btn-primary">+ Создать хакатон</a>
+            </div>
+        </div>
+
+        <div th:if="${selectedHackathon != null}">
+            <div class="grid grid-4" style="margin-bottom:1.25rem;">
+                <a th:href="@{/admin/users}" class="tile">
+                    <div class="tile-val" th:text="${participantsCount}">0</div>
+                    <div class="tile-lbl">Зарегистрировано участников</div>
+                </a>
+                <a th:href="@{/admin/teams(hackathonId=${selectedHackathon.id})}" class="tile">
+                    <div class="tile-val" th:text="${teamsTotal}">0</div>
+                    <div class="tile-lbl">Команд всего</div>
+                </a>
+                <a th:href="@{/admin/teams(hackathonId=${selectedHackathon.id}, status='SUBMITTED')}" class="tile">
+                    <div class="tile-val" th:text="${submittedCount}">0</div>
+                    <div class="tile-lbl">Отправили работу</div>
+                </a>
+                <a th:href="@{/admin/assignment(hackathonId=${selectedHackathon.id})}" class="tile">
+                    <div class="tile-val" th:text="${unassignedCount}" style="color:#d97706;">0</div>
+                    <div class="tile-lbl">Нераспределённых</div>
+                </a>
+                <a th:href="@{/admin/teams(hackathonId=${selectedHackathon.id}, status='IN_REVIEW')}" class="tile">
+                    <div class="tile-val" th:text="${inReviewCount}">0</div>
+                    <div class="tile-lbl">На проверке</div>
+                </a>
+                <a th:href="@{/admin/teams(hackathonId=${selectedHackathon.id}, status='APPROVED')}" class="tile">
+                    <div class="tile-val" th:text="${approvedCount}" style="color:var(--success);">0</div>
+                    <div class="tile-lbl">Допущено к жюри</div>
+                </a>
+                <a th:href="@{/admin/teams(hackathonId=${selectedHackathon.id}, status='REJECTED')}" class="tile">
+                    <div class="tile-val" th:text="${rejectedCount}" style="color:var(--danger);">0</div>
+                    <div class="tile-lbl">Отклонено</div>
+                </a>
+                <a th:href="@{/admin/results(hackathonId=${selectedHackathon.id})}" class="tile">
+                    <div class="tile-val" th:text="${scoredCount}">0</div>
+                    <div class="tile-lbl">Оценено</div>
+                </a>
+            </div>
+
+            <div class="grid grid-2">
+                <div class="card">
+                    <h2 class="card-title">Прогресс менторов</h2>
+                    <div class="table-wrap">
+                        <table>
+                            <thead><tr><th>Ментор</th><th>Назнач.</th><th>Провер.</th><th>Ост.</th><th>Ср. время</th><th>Прогресс</th></tr></thead>
+                            <tbody>
+                            <tr th:each="row : ${mentorProgress}" th:classappend="${row.alert} ? 'row-alert'">
+                                <td th:text="${row.mentor.fullName}"></td>
+                                <td th:text="${row.assigned}"></td>
+                                <td th:text="${row.reviewed}"></td>
+                                <td th:text="${row.remaining}"></td>
+                                <td th:text="${row.avgHours}"></td>
+                                <td style="min-width:100px;">
+                                    <div class="progress-bar"><div class="progress-fill" th:style="${'width:' + row.percent + '%'}"></div></div>
+                                    <small th:text="${row.percent + '%'}"></small>
+                                </td>
+                            </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+
+                <div class="card">
+                    <h2 class="card-title">Прогресс жюри</h2>
+                    <div class="table-wrap">
+                        <table>
+                            <thead><tr><th>Член жюри</th><th>Оценено</th><th>Ср. балл</th><th>Прогресс</th></tr></thead>
+                            <tbody>
+                            <tr th:each="row : ${juryProgress}">
+                                <td th:text="${row.jury.fullName}"></td>
+                                <td th:text="${row.done + ' из ' + row.expected}"></td>
+                                <td th:text="${row.avgScore}"></td>
+                                <td style="min-width:100px;">
+                                    <div class="progress-bar"><div class="progress-fill" th:style="${'width:' + row.percent + '%'}"></div></div>
+                                    <small th:text="${row.percent + '%'}"></small>
+                                </td>
+                            </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+
+            <div class="grid grid-2">
+                <div class="card">
+                    <h2 class="card-title">Таймлайн и статистика оценок</h2>
+                    <p>Текущий этап: <span class="badge badge-info" th:text="${selectedHackathon.status.label}"></span></p>
+                    <p>Дедлайн подачи: <strong th:text="${timeUtils.formatBishkek(selectedHackathon.submitDeadline)}"></strong></p>
+                    <p>Дедлайн отсева: <strong th:text="${timeUtils.formatBishkek(selectedHackathon.mentorDeadline)}"></strong></p>
+                    <p>Окно жюри: <strong th:text="${timeUtils.formatBishkek(selectedHackathon.juryStart)}"></strong> — <strong th:text="${timeUtils.formatBishkek(selectedHackathon.juryDeadline)}"></strong></p>
+                    <div th:if="${avgScore != null}" style="margin-top:0.75rem;padding-top:0.75rem;border-top:1px solid var(--border);">
+                        <strong>Показатели оценок:</strong>
+                        Средний: <span th:text="${avgScore}"></span> |
+                        Медиана: <span th:text="${medianScore}"></span> |
+                        Лучший: <span th:text="${bestScore}"></span> |
+                        Худший: <span th:text="${worstScore}"></span>
+                    </div>
+                </div>
+
+                <div class="card">
+                    <h2 class="card-title">Распределение команд по учебным заведениям</h2>
+                    <ul>
+                        <li th:each="e : ${institutionStats}">
+                            <strong th:text="${e.key}"></strong>: <span th:text="${e.value}"></span>
+                        </li>
+                    </ul>
+                </div>
+            </div>
+        </div>
+
+        <div class="card">
+            <h2 class="card-title">Последние события (Журнал действий)</h2>
+            <div class="table-wrap">
+                <table>
+                    <thead><tr><th>Время</th><th>Кто</th><th>Действие</th><th>Объект</th><th>Детали</th></tr></thead>
+                    <tbody>
+                    <tr th:each="a : ${recentAudit}">
+                        <td th:text="${timeUtils.formatBishkek(a.createdAt)}"></td>
+                        <td th:text="${a.actorName}"></td>
+                        <td><code th:text="${a.action}"></code></td>
+                        <td th:text="${a.entity + (a.entityId != null ? ' #' + a.entityId : '')}"></td>
+                        <td th:text="${a.newValue}"></td>
+                    </tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </main>
+</div>
+</body>
+</html>

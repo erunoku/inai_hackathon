@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html lang="ru" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head('Таблица лидеров')}"></head>
+<body>
+<div th:replace="~{fragments/layout :: navbar}"></div>
+<main class="container">
+    <div class="card">
+        <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:1rem;">
+            <h1 class="card-title" style="margin:0;">Таблица лидеров (Лидерборд)</h1>
+            <form method="get" th:action="@{/leaderboard}" style="display:flex;gap:0.5rem;align-items:center;">
+                <select name="hackathonId" class="form-control" onchange="this.form.submit()" style="width:auto;">
+                    <option th:each="h : ${hackathons}" th:value="${h.id}" th:text="${h.title}"
+                            th:selected="${selectedHackathon != null and h.id == selectedHackathon.id}"></option>
+                </select>
+            </form>
+        </div>
+
+        <div th:if="${selectedHackathon == null or !selectedHackathon.resultsPublished}" class="alert alert-info" style="margin-top:1rem;">
+            Результаты будут опубликованы после подведения итогов.
+        </div>
+
+        <div th:if="${selectedHackathon != null and selectedHackathon.resultsPublished}" class="table-wrap" style="margin-top:1rem;">
+            <table>
+                <thead>
+                <tr>
+                    <th>Место</th>
+                    <th>Команда</th>
+                    <th>Учебное заведение</th>
+                    <th>Приз / номинация</th>
+                    <th>Итоговый балл</th>
+                </tr>
+                </thead>
+                <tbody>
+                <tr th:each="r : ${results}">
+                    <td><strong th:text="${r.rank}">1</strong></td>
+                    <td th:text="${r.team.name}">Команда</td>
+                    <td th:text="${r.team.teamlead.institution}">УЗ</td>
+                    <td>
+                        <span th:if="${r.team.prizePlace != null}" class="badge badge-success" th:text="${r.team.prizePlace}"></span>
+                    </td>
+                    <td><strong th:text="${r.totalScore}">0.00</strong></td>
+                </tr>
+                </tbody>
+            </table>
+
+            <div th:if="${totalPages > 1}" style="margin-top:1rem;display:flex;gap:0.5rem;">
+                <a th:each="i : ${#numbers.sequence(0, totalPages - 1)}"
+                   th:href="@{/leaderboard(hackathonId=${selectedHackathon.id}, page=${i})}"
+                   th:text="${i + 1}"
+                   class="btn btn-sm"
+                   th:classappend="${i == currentPage} ? 'btn-primary' : 'btn-outline'"></a>
+            </div>
+        </div>
+    </div>
+</main>
+<div th:replace="~{fragments/layout :: footer}"></div>
+<div th:replace="~{fragments/layout :: floatingSupport}"></div>
+</body>
+</html>

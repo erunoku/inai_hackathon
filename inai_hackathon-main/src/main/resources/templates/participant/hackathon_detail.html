@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html lang="ru" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head('Страница хакатона')}"></head>
+<body>
+<div th:replace="~{fragments/layout :: navbar}"></div>
+<main class="container">
+    <div th:replace="~{fragments/layout :: alerts}"></div>
+    <div class="card">
+        <span class="badge badge-info" th:text="${hackathon.status.label}"></span>
+        <h1 class="card-title" style="font-size:1.5rem;margin-top:0.5rem;" th:text="${hackathon.title}"></h1>
+        <p th:text="${hackathon.shortDescription}"></p>
+
+        <h3>Условия задачи</h3>
+        <div style="white-space:pre-wrap;background:var(--bg-elevated);padding:1rem;border-radius:8px;border:1px solid var(--border);"
+             th:text="${hackathon.taskText}"></div>
+
+        <div class="grid grid-2" style="margin-top:1.25rem;">
+            <div>
+                <h3>Сроки (Asia/Bishkek)</h3>
+                <ul>
+                    <li>Начало регистрации: <strong th:text="${timeUtils.formatBishkek(hackathon.regStart)}"></strong></li>
+                    <li>Конец регистрации: <strong th:text="${timeUtils.formatBishkek(hackathon.regDeadline)}"></strong></li>
+                    <li>Приём работ до: <strong th:text="${timeUtils.formatBishkek(hackathon.submitDeadline)}"></strong></li>
+                    <li>Проверка менторами до: <strong th:text="${timeUtils.formatBishkek(hackathon.mentorDeadline)}"></strong></li>
+                    <li>Окно оценки жюри: <strong th:text="${timeUtils.formatBishkek(hackathon.juryStart)}"></strong> — <strong th:text="${timeUtils.formatBishkek(hackathon.juryDeadline)}"></strong></li>
+                    <li>Объявление результатов: <strong th:text="${timeUtils.formatBishkek(hackathon.resultsDate)}"></strong></li>
+                </ul>
+                <p>Размер команды: от <strong th:text="${hackathon.minTeamSize}"></strong> до <strong th:text="${hackathon.maxTeamSize}"></strong> чел.</p>
+            </div>
+            <div>
+                <h3>Критерии оценки</h3>
+                <table>
+                    <thead><tr><th>Критерий</th><th>Вес</th><th>Макс.</th></tr></thead>
+                    <tbody>
+                    <tr th:each="c : ${hackathon.criteria}">
+                        <td>
+                            <strong th:text="${c.name}"></strong>
+                            <div style="font-size:0.8rem;color:var(--muted);" th:text="${c.description}"></div>
+                        </td>
+                        <td th:text="${c.weight + '%'}"></td>
+                        <td th:text="${c.maxScore}"></td>
+                    </tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+
+        <div style="margin-top:1.25rem;">
+            <a th:if="${myTeam != null}" th:href="@{/teams/{id}(id=${myTeam.id})}" class="btn btn-primary">Перейти в мою команду</a>
+            <th:block th:if="${myTeam == null}">
+                <a th:href="@{/teams/create(hackathonId=${hackathon.id})}" class="btn btn-primary">Создать команду</a>
+                <a th:href="@{/teams/join}" class="btn btn-outline" style="margin-left:0.5rem;">Присоединиться по коду</a>
+            </th:block>
+        </div>
+    </div>
+</main>
+<div th:replace="~{fragments/layout :: floatingSupport}"></div>
+</body>
+</html>

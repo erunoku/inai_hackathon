@@ -1,0 +1,72 @@
+<!DOCTYPE html>
+<html lang="ru" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head('Команды на оценку (Жюри)')}"></head>
+<body>
+<div th:replace="~{fragments/layout :: navbar}"></div>
+<main class="container">
+    <div th:replace="~{fragments/layout :: alerts}"></div>
+
+    <div class="card">
+        <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:1rem;">
+            <div>
+                <h1 class="card-title" style="margin:0;">Допущенные команды на оценку</h1>
+                <p th:if="${selectedHackathon != null}" style="margin:0.25rem 0 0 0;color:var(--muted);">
+                    Окно оценки: <strong th:text="${timeUtils.formatBishkek(selectedHackathon.juryStart)}"></strong> —
+                    <strong th:text="${timeUtils.formatBishkek(selectedHackathon.juryDeadline)}"></strong>
+                </p>
+            </div>
+            <div style="display:flex;gap:0.75rem;align-items:center;">
+                <span class="badge badge-info" th:text="${'Оценено ' + scoredCount + ' из ' + totalCount}"></span>
+                <a th:href="@{/jury/my-scores}" class="btn btn-sm btn-outline">Мои оценки</a>
+            </div>
+        </div>
+
+        <div th:if="${!windowOpen and selectedHackathon != null}" class="alert alert-warning" style="margin-top:1rem;">
+            Окно оценки сейчас закрыто. Список доступен только для чтения.
+        </div>
+
+        <div style="display:flex;gap:0.4rem;margin-top:1rem;">
+            <a th:href="@{/jury/teams(filter='all')}" class="btn btn-sm"
+               th:classappend="${filter == 'all'} ? 'btn-primary' : 'btn-outline'">Все</a>
+            <a th:href="@{/jury/teams(filter='unscored')}" class="btn btn-sm"
+               th:classappend="${filter == 'unscored'} ? 'btn-primary' : 'btn-outline'">Не оценённые мной</a>
+            <a th:href="@{/jury/teams(filter='scored')}" class="btn btn-sm"
+               th:classappend="${filter == 'scored'} ? 'btn-primary' : 'btn-outline'">Оценённые мной</a>
+        </div>
+    </div>
+
+    <div class="card">
+        <div th:if="${teams.isEmpty()}" style="color:var(--muted);">Нет допущенных команд для оценки.</div>
+        <div class="table-wrap" th:if="${!teams.isEmpty()}">
+            <table>
+                <thead>
+                <tr>
+                    <th>Команда</th>
+                    <th>Учебное заведение</th>
+                    <th>Ментор, допустивший команду</th>
+                    <th>Дата допуска</th>
+                    <th>Статус оценки</th>
+                    <th></th>
+                </tr>
+                </thead>
+                <tbody>
+                <tr th:each="t : ${teams}">
+                    <td><strong th:text="${t.name}"></strong></td>
+                    <td th:text="${t.teamlead.institution}"></td>
+                    <td th:text="${decisionMap.get(t.id) != null ? decisionMap.get(t.id).mentor.fullName : '—'}"></td>
+                    <td th:text="${decisionMap.get(t.id) != null ? timeUtils.formatBishkek(decisionMap.get(t.id).decidedAt) : '—'}"></td>
+                    <td>
+                        <span th:if="${scoredMap.get(t.id)}" class="badge badge-success">Оценено мной</span>
+                        <span th:if="${!scoredMap.get(t.id)}" class="badge badge-warning">Не оценено</span>
+                    </td>
+                    <td>
+                        <a th:href="@{/jury/teams/{id}/score(id=${t.id})}" class="btn btn-sm btn-primary">Оценить</a>
+                    </td>
+                </tr>
+                </tbody>
+            </table>
+        </div>
+    </div>
+</main>
+</body>
+</html>

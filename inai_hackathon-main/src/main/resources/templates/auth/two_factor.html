@@ -1,0 +1,30 @@
+<!DOCTYPE html>
+<html lang="ru" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head('Двухфакторная аутентификация')}"></head>
+<body>
+<div th:replace="~{fragments/layout :: navbar}"></div>
+<main class="container" style="max-width:460px;">
+    <div th:replace="~{fragments/layout :: alerts}"></div>
+    <div class="card">
+        <h1 class="card-title">Подтверждение входа (2FA)</h1>
+        <p>Для ролей Администратор, Ментор и Жюри требуется одноразовый код, отправленный на ваш e-mail (действует 10 минут).</p>
+
+        <div class="alert alert-info" th:if="${demoOtpHint != null}">
+            <strong>Режим прототипа:</strong> код подтверждения: <strong th:text="${demoOtpHint}"></strong>
+        </div>
+
+        <form method="post" th:action="@{/2fa}">
+            <div class="form-group">
+                <label>Одноразовый код (6 цифр)</label>
+                <input type="text" name="code" class="form-control" maxlength="6" required autofocus>
+            </div>
+            <button type="submit" class="btn btn-primary" style="width:100%;">Подтвердить</button>
+        </form>
+
+        <form method="post" th:action="@{/2fa/resend}" style="margin-top:0.75rem;text-align:center;">
+            <button type="submit" class="btn btn-sm btn-outline">Отправить код повторно</button>
+        </form>
+    </div>
+</main>
+</body>
+</html>

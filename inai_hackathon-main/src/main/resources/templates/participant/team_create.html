@@ -1,0 +1,27 @@
+<!DOCTYPE html>
+<html lang="ru" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head('Создание команды')}"></head>
+<body>
+<div th:replace="~{fragments/layout :: navbar}"></div>
+<main class="container" style="max-width:540px;">
+    <div th:replace="~{fragments/layout :: alerts}"></div>
+    <div class="card">
+        <h1 class="card-title">Создание команды</h1>
+        <form method="post" th:action="@{/teams/create}">
+            <div class="form-group">
+                <label>Хакатон</label>
+                <select name="hackathonId" class="form-control" required>
+                    <option th:each="h : ${hackathons}" th:value="${h.id}" th:text="${h.title}"
+                            th:selected="${selectedHackathonId != null and h.id == selectedHackathonId}"></option>
+                </select>
+            </div>
+            <div class="form-group">
+                <label>Название команды (3–50 символов)</label>
+                <input type="text" name="name" class="form-control" minlength="3" maxlength="50" required>
+            </div>
+            <button type="submit" class="btn btn-primary" style="width:100%;">Создать</button>
+        </form>
+    </div>
+</main>
+</body>
+</html>

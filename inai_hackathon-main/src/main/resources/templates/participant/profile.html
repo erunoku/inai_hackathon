@@ -1,0 +1,80 @@
+<!DOCTYPE html>
+<html lang="ru" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head('Профиль пользователя')}"></head>
+<body>
+<div th:replace="~{fragments/layout :: navbar}"></div>
+<main class="container">
+    <div th:replace="~{fragments/layout :: alerts}"></div>
+    <div class="grid grid-2">
+        <div class="card">
+            <h1 class="card-title">Мой профиль</h1>
+            <form method="post" th:action="@{/profile}">
+                <div class="form-group">
+                    <label>ФИО</label>
+                    <input type="text" name="fullName" class="form-control" th:value="${user.fullName}" required>
+                </div>
+                <div class="form-group">
+                    <label>E-mail (логин)</label>
+                    <input type="email" class="form-control" th:value="${user.email}" readonly>
+                </div>
+                <div class="form-group">
+                    <label>Учебное заведение</label>
+                    <input type="text" name="institution" class="form-control" th:value="${user.institution}" required>
+                </div>
+                <div class="form-group" th:if="${user.educationType.name() == 'SCHOOL'}">
+                    <label>Класс</label>
+                    <input type="number" name="grade" class="form-control" th:value="${user.grade}" min="1" max="11">
+                </div>
+                <div class="grid grid-2" th:if="${user.educationType.name() != 'SCHOOL'}">
+                    <div class="form-group">
+                        <label>Курс</label>
+                        <input type="number" name="course" class="form-control" th:value="${user.course}" min="1" max="6">
+                    </div>
+                    <div class="form-group">
+                        <label>Факультет</label>
+                        <input type="text" name="faculty" class="form-control" th:value="${user.faculty}">
+                    </div>
+                </div>
+                <div class="grid grid-2">
+                    <div class="form-group">
+                        <label>Телефон / WhatsApp</label>
+                        <input type="text" name="phone" class="form-control" th:value="${user.phone}" required>
+                    </div>
+                    <div class="form-group">
+                        <label>Telegram</label>
+                        <input type="text" name="telegram" class="form-control" th:value="${user.telegram}">
+                    </div>
+                </div>
+                <div class="form-group">
+                    <label>Instagram</label>
+                    <input type="text" name="instagram" class="form-control" th:value="${user.instagram}">
+                </div>
+                <div class="form-group">
+                    <label>Дополнительная информация</label>
+                    <textarea name="extraInfo" class="form-control" rows="2" th:text="${user.extraInfo}"></textarea>
+                </div>
+                <button type="submit" class="btn btn-primary">Сохранить</button>
+            </form>
+        </div>
+
+        <div class="card">
+            <div style="display:flex;justify-content:space-between;align-items:center;">
+                <h2 class="card-title" style="margin:0;">Уведомления</h2>
+                <form method="post" th:action="@{/notifications/read-all}">
+                    <button type="submit" class="btn btn-sm btn-outline">Отметить прочитанными</button>
+                </form>
+            </div>
+            <div th:if="${recentNotifications == null or recentNotifications.isEmpty()}" style="margin-top:1rem;color:var(--muted);">
+                Нет уведомлений.
+            </div>
+            <div th:each="n : ${recentNotifications}"
+                 th:style="${!n.read} ? 'background:#eff6ff;padding:0.6rem;border-radius:6px;margin-top:0.5rem;' : 'padding:0.6rem;border-bottom:1px solid var(--border);margin-top:0.5rem;'">
+                <strong th:text="${n.title}"></strong>
+                <div style="font-size:0.85rem;" th:text="${n.body}"></div>
+                <div style="font-size:0.75rem;color:var(--muted);" th:text="${timeUtils.formatBishkek(n.createdAt)}"></div>
+            </div>
+        </div>
+    </div>
+</main>
+</body>
+</html>

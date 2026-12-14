@@ -1,0 +1,338 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" xmlns:sec="http://www.thymeleaf.org/extras/springsecurity6">
+<head>
+  <th:block th:replace="~{fragments/layout :: head('Admin - Teams')}"></th:block>
+  <style>
+    /* Badge overrides for TeamStatus */
+    .badge-draft     { background-color: #6c757d; color: #fff; }
+    .badge-submitted { background-color: #0d6efd; color: #fff; }
+    .badge-in-review { background-color: #fd7e14; color: #fff; }
+    .badge-rework    { background-color: #ffc107; color: #212529; }
+    .badge-rejected  { background-color: #dc3545; color: #fff; }
+    .badge-approved  { background-color: #198754; color: #fff; }
+    .badge-scored    { background-color: #6f42c1; color: #fff; }
+    .badge-winner    { background-color: #d4a017; color: #fff; }
+
+    .stat-card { text-align: center; }
+    .stat-card .stat-value { font-size: 2rem; font-weight: 700; }
+    .stat-card .stat-label { font-size: 0.85rem; color: #6c757d; text-transform: uppercase; letter-spacing: .05em; }
+
+    .table th { white-space: nowrap; }
+    .filter-form .form-group { margin-bottom: 0; }
+    .pagination-wrapper { display: flex; align-items: center; gap: .5rem; flex-wrap: wrap; }
+  </style>
+</head>
+<body>
+<th:block th:replace="~{fragments/layout :: navbar}"></th:block>
+
+<div class="container-fluid">
+  <div class="row">
+    <aside th:replace="~{fragments/layout :: adminSidebar('teams')}"></aside>
+
+    <main class="col-md-10 content-area">
+
+      <!-- Page Header -->
+      <div class="page-header d-flex justify-content-between align-items-center">
+        <div>
+          <h1 class="mb-1">Teams</h1>
+          <p class="text-muted mb-0"
+             th:text="${selectedHackathon != null} ? 'Hackathon: ' + ${selectedHackathon.title} : 'All hackathons'">
+            All hackathons
+          </p>
+        </div>
+        <div class="d-flex gap-2">
+          <a th:href="@{/admin/teams/export(hackathonId=${selectedHackathon?.id}, status=${filterStatus}, search=${filterSearch})}"
+             class="btn btn-secondary">
+            <span>&#8203;</span>&#x1F4E5; Export CSV
+          </a>
+        </div>
+      </div>
+
+      <!-- ── Stats Row ──────────────────────────────────────────────── -->
+      <div class="row mb-4">
+
+        <div class="col-6 col-sm-4 col-xl-2 mb-3">
+          <div class="card stat-card h-100">
+            <div class="card-body">
+              <div class="stat-value" th:text="${stats['total'] ?: 0}">0</div>
+              <div class="stat-label">Total Teams</div>
+            </div>
+          </div>
+        </div>
+
+        <div class="col-6 col-sm-4 col-xl-2 mb-3">
+          <div class="card stat-card h-100">
+            <div class="card-body">
+              <div class="stat-value text-primary" th:text="${stats['submitted'] ?: 0}">0</div>
+              <div class="stat-label">Submitted</div>
+            </div>
+          </div>
+        </div>
+
+        <div class="col-6 col-sm-4 col-xl-2 mb-3">
+          <div class="card stat-card h-100">
+            <div class="card-body">
+              <div class="stat-value text-success" th:text="${stats['approved'] ?: 0}">0</div>
+              <div class="stat-label">Approved</div>
+            </div>
+          </div>
+        </div>
+
+        <div class="col-6 col-sm-4 col-xl-2 mb-3">
+          <div class="card stat-card h-100">
+            <div class="card-body">
+              <div class="stat-value text-danger" th:text="${stats['rejected'] ?: 0}">0</div>
+              <div class="stat-label">Rejected</div>
+            </div>
+          </div>
+        </div>
+
+        <div class="col-6 col-sm-4 col-xl-2 mb-3">
+          <div class="card stat-card h-100">
+            <div class="card-body">
+              <div class="stat-value" style="color:#d4a017;" th:text="${stats['winner'] ?: 0}">0</div>
+              <div class="stat-label">Winners</div>
+            </div>
+          </div>
+        </div>
+
+      </div>
+      <!-- ── /Stats Row ─────────────────────────────────────────────── -->
+
+      <!-- ── Filter Form ────────────────────────────────────────────── -->
+      <div class="card mb-4">
+        <div class="card-body">
+          <form th:action="@{/admin/teams}" method="get" class="filter-form">
+
+            <div class="row g-3 align-items-end">
+
+              <!-- Hackathon selector -->
+              <div class="col-12 col-md-4">
+                <div class="form-group">
+                  <label for="hackathonId" class="form-label fw-semibold">Hackathon</label>
+                  <select id="hackathonId" name="hackathonId" class="form-control">
+                    <option value="">— All Hackathons —</option>
+                    <option th:each="h : ${hackathons}"
+                            th:value="${h.id}"
+                            th:text="${h.title}"
+                            th:selected="${selectedHackathon != null and selectedHackathon.id == h.id}">
+                      Hackathon Name
+                    </option>
+                  </select>
+                </div>
+              </div>
+
+              <!-- Status dropdown -->
+              <div class="col-12 col-md-3">
+                <div class="form-group">
+                  <label for="status" class="form-label fw-semibold">Status</label>
+                  <select id="status" name="status" class="form-control">
+                    <option value="">— All Statuses —</option>
+                    <option th:each="s : ${statuses}"
+                            th:value="${s.name()}"
+                            th:text="${s.name()}"
+                            th:selected="${filterStatus != null and filterStatus == s.name()}">
+                      STATUS
+                    </option>
+                  </select>
+                </div>
+              </div>
+
+              <!-- Search input -->
+              <div class="col-12 col-md-3">
+                <div class="form-group">
+                  <label for="search" class="form-label fw-semibold">Search</label>
+                  <input id="search" type="text" name="search" class="form-control"
+                         placeholder="Team name or lead…"
+                         th:value="${filterSearch}">
+                </div>
+              </div>
+
+              <!-- Submit / Reset -->
+              <div class="col-12 col-md-2 d-flex gap-2">
+                <button type="submit" class="btn btn-primary flex-fill">Filter</button>
+                <a th:href="@{/admin/teams}" class="btn btn-secondary flex-fill">Reset</a>
+              </div>
+
+            </div>
+          </form>
+        </div>
+      </div>
+      <!-- ── /Filter Form ───────────────────────────────────────────── -->
+
+      <!-- ── Teams Table ────────────────────────────────────────────── -->
+      <div class="card">
+        <div class="card-body p-0">
+
+          <!-- Empty state -->
+          <div th:if="${teams == null or teams.isEmpty()}" class="p-5 text-center text-muted">
+            <p class="mb-0">No teams found matching the current filters.</p>
+          </div>
+
+          <div th:if="${teams != null and !teams.isEmpty()}">
+            <div class="table-responsive">
+              <table class="table table-hover mb-0">
+                <thead class="table-light">
+                  <tr>
+                    <th>
+                      <a th:href="@{/admin/teams(hackathonId=${selectedHackathon?.id},status=${filterStatus},search=${filterSearch},page=0,sort='name,asc')}"
+                         class="text-decoration-none text-dark">
+                        Team &#x25B4;&#x25BE;
+                      </a>
+                    </th>
+                    <th>Hackathon</th>
+                    <th>Status</th>
+                    <th>Teamlead</th>
+                    <th class="text-center">Members</th>
+                    <th class="text-center">Prize Place</th>
+                    <th>
+                      <a th:href="@{/admin/teams(hackathonId=${selectedHackathon?.id},status=${filterStatus},search=${filterSearch},page=0,sort='createdAt,desc')}"
+                         class="text-decoration-none text-dark">
+                        Created &#x25B4;&#x25BE;
+                      </a>
+                    </th>
+                    <th class="text-center">Actions</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr th:each="team : ${teams}">
+
+                    <!-- Team name -->
+                    <td>
+                      <a th:href="@{/admin/teams/{id}(id=${team.id})}"
+                         th:text="${team.name}"
+                         class="fw-semibold text-decoration-none">
+                        Team Name
+                      </a>
+                    </td>
+
+                    <!-- Hackathon -->
+                    <td>
+                      <span th:text="${team.hackathon?.title ?: '—'}">Hackathon</span>
+                    </td>
+
+                    <!-- Status badge -->
+                    <td>
+                      <span class="badge"
+                            th:classappend="${team.status?.name() == 'DRAFT'     ? 'badge-draft'     :
+                                             team.status?.name() == 'SUBMITTED'  ? 'badge-submitted'  :
+                                             team.status?.name() == 'IN_REVIEW'  ? 'badge-in-review'  :
+                                             team.status?.name() == 'REWORK'     ? 'badge-rework'     :
+                                             team.status?.name() == 'REJECTED'   ? 'badge-rejected'   :
+                                             team.status?.name() == 'APPROVED'   ? 'badge-approved'   :
+                                             team.status?.name() == 'SCORED'     ? 'badge-scored'     :
+                                             team.status?.name() == 'WINNER'     ? 'badge-winner'     : 'badge-draft'}"
+                            th:text="${team.status?.name() ?: '—'}">
+                        STATUS
+                      </span>
+                    </td>
+
+                    <!-- Teamlead -->
+                    <td th:text="${team.teamlead?.fullName ?: '—'}">Lead Name</td>
+
+                    <!-- Members count -->
+                    <td class="text-center">
+                      <span th:text="${team.members != null ? team.members.size() : 0}">0</span>
+                    </td>
+
+                    <!-- Prize place -->
+                    <td class="text-center">
+                      <span th:if="${team.prizePlace != null}"
+                            th:text="'#' + ${team.prizePlace}"
+                            class="fw-bold" style="color:#d4a017;">
+                        #1
+                      </span>
+                      <span th:if="${team.prizePlace == null}" class="text-muted">—</span>
+                    </td>
+
+                    <!-- Created at -->
+                    <td>
+                      <span th:if="${team.createdAt != null}"
+                            th:text="${#temporals.format(team.createdAt, 'dd MMM yyyy')}">
+                        01 Jan 2025
+                      </span>
+                      <span th:if="${team.createdAt == null}" class="text-muted">—</span>
+                    </td>
+
+                    <!-- Actions -->
+                    <td class="text-center">
+                      <a th:href="@{/admin/teams/{id}(id=${team.id})}"
+                         class="btn btn-secondary btn-sm">View</a>
+                    </td>
+
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+
+            <!-- ── Pagination ─────────────────────────────────────────── -->
+            <div class="d-flex justify-content-between align-items-center px-3 py-3 border-top flex-wrap gap-2">
+
+              <span class="text-muted small">
+                Page <strong th:text="${currentPage + 1}">1</strong>
+                of <strong th:text="${totalPages}">1</strong>
+                &nbsp;·&nbsp;
+                <span th:text="${teams.totalElements}">0</span> teams total
+              </span>
+
+              <nav aria-label="Teams pagination" th:if="${totalPages > 1}">
+                <ul class="pagination mb-0 pagination-wrapper">
+
+                  <!-- Previous -->
+                  <li class="page-item" th:classappend="${currentPage == 0} ? 'disabled'">
+                    <a class="page-link"
+                       th:href="@{/admin/teams(hackathonId=${selectedHackathon?.id},status=${filterStatus},search=${filterSearch},page=${currentPage - 1})}"
+                       aria-label="Previous">
+                      &laquo;
+                    </a>
+                  </li>
+
+                  <!-- Page numbers -->
+                  <th:block th:each="i : ${#numbers.sequence(0, totalPages - 1)}">
+                    <!-- Show first, last, current and neighbours; skip others with ellipsis -->
+                    <li class="page-item"
+                        th:if="${i == 0 or i == totalPages - 1 or (i >= currentPage - 2 and i <= currentPage + 2)}"
+                        th:classappend="${i == currentPage} ? 'active'">
+                      <a class="page-link"
+                         th:href="@{/admin/teams(hackathonId=${selectedHackathon?.id},status=${filterStatus},search=${filterSearch},page=${i})}"
+                         th:text="${i + 1}">1</a>
+                    </li>
+                    <!-- Left ellipsis -->
+                    <li class="page-item disabled"
+                        th:if="${i == 1 and currentPage > 3}">
+                      <span class="page-link">…</span>
+                    </li>
+                    <!-- Right ellipsis -->
+                    <li class="page-item disabled"
+                        th:if="${i == totalPages - 2 and currentPage < totalPages - 4}">
+                      <span class="page-link">…</span>
+                    </li>
+                  </th:block>
+
+                  <!-- Next -->
+                  <li class="page-item" th:classappend="${currentPage + 1 >= totalPages} ? 'disabled'">
+                    <a class="page-link"
+                       th:href="@{/admin/teams(hackathonId=${selectedHackathon?.id},status=${filterStatus},search=${filterSearch},page=${currentPage + 1})}"
+                       aria-label="Next">
+                      &raquo;
+                    </a>
+                  </li>
+
+                </ul>
+              </nav>
+
+            </div>
+            <!-- ── /Pagination ────────────────────────────────────────── -->
+
+          </div>
+        </div>
+      </div>
+      <!-- ── /Teams Table ───────────────────────────────────────────── -->
+
+    </main>
+  </div>
+</div>
+
+<th:block th:replace="~{fragments/layout :: alerts}"></th:block>
+</body>
+</html>

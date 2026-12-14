@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<html lang="ru" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head('Комната ментора')}"></head>
+<body>
+<div th:replace="~{fragments/layout :: navbar}"></div>
+<main class="container">
+    <div th:replace="~{fragments/layout :: alerts}"></div>
+
+    <div class="card">
+        <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:1rem;">
+            <div>
+                <h1 class="card-title" style="margin:0;">Комната ментора</h1>
+                <p style="margin:0.25rem 0 0 0;color:var(--muted);" th:if="${hackathon != null}">
+                    Хакатон: <strong th:text="${hackathon.title}"></strong> |
+                    Дедлайн отсева: <strong th:text="${timeUtils.formatBishkek(hackathon.mentorDeadline)}"></strong>
+                </p>
+            </div>
+            <div>
+                <span class="badge badge-info" th:text="${'Всего ' + totalCount}"></span>
+                <span class="badge badge-success" th:text="${'Проверено ' + reviewedCount}"></span>
+                <span class="badge badge-warning" th:text="${'Осталось ' + remainingCount}"></span>
+                <a th:href="@{/mentor/profile}" class="btn btn-sm btn-outline" style="margin-left:0.5rem;">Профиль ментора</a>
+            </div>
+        </div>
+
+        <div th:if="${deadlinePassed}" class="alert alert-warning" style="margin-top:1rem;">
+            Дедлайн работы менторов прошёл. Комната открыта только для чтения.
+        </div>
+
+        <div style="display:flex;justify-content:space-between;flex-wrap:wrap;gap:0.5rem;margin-top:1rem;">
+            <div style="display:flex;gap:0.4rem;flex-wrap:wrap;">
+                <a th:href="@{/mentor/room(filter='unreviewed', sort=${sort})}" class="btn btn-sm"
+                   th:classappend="${filter == 'unreviewed'} ? 'btn-primary' : 'btn-outline'">Не проверено</a>
+                <a th:href="@{/mentor/room(filter='all', sort=${sort})}" class="btn btn-sm"
+                   th:classappend="${filter == 'all'} ? 'btn-primary' : 'btn-outline'">Все</a>
+                <a th:href="@{/mentor/room(filter='APPROVED', sort=${sort})}" class="btn btn-sm"
+                   th:classappend="${filter == 'APPROVED'} ? 'btn-primary' : 'btn-outline'">Допущено</a>
+                <a th:href="@{/mentor/room(filter='REJECTED', sort=${sort})}" class="btn btn-sm"
+                   th:classappend="${filter == 'REJECTED'} ? 'btn-primary' : 'btn-outline'">Отклонено</a>
+                <a th:href="@{/mentor/room(filter='REWORK', sort=${sort})}" class="btn btn-sm"
+                   th:classappend="${filter == 'REWORK'} ? 'btn-primary' : 'btn-outline'">На доработке</a>
+            </div>
+            <div style="display:flex;gap:0.4rem;">
+                <a th:href="@{/mentor/room(filter=${filter}, sort='time')}" class="btn btn-sm"
+                   th:classappend="${sort == 'time'} ? 'btn-primary' : 'btn-outline'">По времени</a>
+                <a th:href="@{/mentor/room(filter=${filter}, sort='name')}" class="btn btn-sm"
+                   th:classappend="${sort == 'name'} ? 'btn-primary' : 'btn-outline'">По названию</a>
+            </div>
+        </div>
+    </div>
+
+    <div th:if="${totalCount == 0}" class="alert alert-info">
+        Администратор пока не назначил вам команды.
+    </div>
+
+    <div class="card" th:if="${!teams.isEmpty()}">
+        <div class="table-wrap">
+            <table>
+                <thead>
+                <tr>
+                    <th>Команда</th>
+                    <th>Участников</th>
+                    <th>Учебное заведение</th>
+                    <th>Отправлено</th>
+                    <th>Ссылки</th>
+                    <th>Статус</th>
+                    <th></th>
+                </tr>
+                </thead>
+                <tbody>
+                <tr th:each="t : ${teams}">
+                    <td><strong th:text="${t.name}"></strong></td>
+                    <td th:text="${t.members.size()}"></td>
+                    <td th:text="${t.teamlead.institution}"></td>
+                    <td th:text="${!t.submissions.isEmpty() ? timeUtils.formatBishkek(t.submissions[0].submittedAt) : '—'}"></td>
+                    <td>
+                        <span th:if="${!t.submissions.isEmpty()}" class="badge badge-success">Видео / През. / Проект</span>
+                        <span th:if="${t.submissions.isEmpty()}" class="badge badge-muted">Нет</span>
+                    </td>
+                    <td><span class="badge badge-info" th:text="${t.status.label}"></span></td>
+                    <td><a th:href="@{/mentor/teams/{id}(id=${t.id})}" class="btn btn-sm btn-primary">Открыть</a></td>
+                </tr>
+                </tbody>
+            </table>
+        </div>
+    </div>
+</main>
+</body>
+</html>

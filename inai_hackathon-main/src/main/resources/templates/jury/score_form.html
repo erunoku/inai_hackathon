@@ -1,0 +1,115 @@
+<!DOCTYPE html>
+<html lang="ru" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head('Оценка команды (Жюри)')}"></head>
+<body>
+<div th:replace="~{fragments/layout :: navbar}"></div>
+<main class="container">
+    <div th:replace="~{fragments/layout :: alerts}"></div>
+
+    <div style="margin-bottom:1rem;display:flex;justify-content:space-between;align-items:center;">
+        <a th:href="@{/jury/teams}" class="btn btn-sm btn-outline">&larr; Назад к списку команд</a>
+        <form method="post" th:action="@{/jury/teams/{id}/conflict(id=${team.id})}"
+              onsubmit="return confirm('Заявить конфликт интересов и снять с себя оценку этой команды?')">
+            <button type="submit" class="btn btn-sm btn-danger">Заявить конфликт интересов</button>
+        </form>
+    </div>
+
+    <div class="grid grid-2">
+        <div class="card">
+            <h1 class="card-title" th:text="${team.name}">Команда</h1>
+            <p>Учебное заведение: <strong th:text="${team.teamlead.institution}"></strong></p>
+            <h4>Состав</h4>
+            <ul>
+                <li th:each="m : ${members}" th:text="${m.user.fullName + ' — ' + m.user.educationSummary}"></li>
+            </ul>
+
+            <div th:if="${latestSubmission != null}" style="margin-top:1rem;">
+                <h4>Материалы проекта</h4>
+                <div style="display:flex;flex-direction:column;gap:0.5rem;">
+                    <a th:href="${latestSubmission.videoUrl}" target="_blank" rel="noopener noreferrer" class="btn btn-sm btn-outline">Видео &#8599;</a>
+                    <a th:href="${latestSubmission.presentationUrl}" target="_blank" rel="noopener noreferrer" class="btn btn-sm btn-outline">Презентация &#8599;</a>
+                    <a th:href="${latestSubmission.projectUrl}" target="_blank" rel="noopener noreferrer" class="btn btn-sm btn-outline">Проект &#8599;</a>
+                </div>
+            </div>
+
+            <div th:if="${mentorDecision != null and mentorDecision.comment != null and !mentorDecision.comment.isBlank()}"
+                 class="alert alert-info" style="margin-top:1rem;">
+                <strong>Комментарий ментора:</strong>
+                <div th:text="${mentorDecision.comment}"></div>
+            </div>
+        </div>
+
+        <div class="card">
+            <h2 class="card-title">Критерии оценки</h2>
+            <div th:if="${!windowOpen}" class="alert alert-warning">
+                Окно оценки закрыто. Форма доступна только для чтения.
+            </div>
+
+            <form method="post" th:action="@{/jury/teams/{id}/score(id=${team.id})}" id="scoreForm">
+                <div th:each="c : ${criteria}" style="padding:0.75rem 0;border-bottom:1px solid var(--border);">
+                    <div style="display:flex;justify-content:space-between;align-items:center;">
+                        <strong th:text="${c.name}"></strong>
+                        <span class="badge badge-info" th:text="${'Вес: ' + c.weight + '% | Макс: ' + c.maxScore}"></span>
+                    </div>
+                    <div style="font-size:0.82rem;color:var(--muted);margin-bottom:0.4rem;" th:text="${c.description}"></div>
+                    <div class="grid grid-2">
+                        <div>
+                            <input type="number" th:name="${'score_' + c.id}"
+                                   th:value="${myScoreMap.get(c.id) != null ? myScoreMap.get(c.id).score : ''}"
+                                   th:max="${c.maxScore}" min="0"
+                                   th:data-weight="${c.weight}" th:data-max="${c.maxScore}"
+                                   class="form-control score-input" oninput="recalcScore()"
+                                   th:readonly="${!windowOpen}">
+                        </div>
+                        <div>
+                            <input type="text" th:name="${'comment_' + c.id}"
+                                   th:value="${myScoreMap.get(c.id) != null ? myScoreMap.get(c.id).comment : ''}"
+                                   placeholder="Комментарий (необязательно)" class="form-control"
+                                   th:readonly="${!windowOpen}">
+                        </div>
+                    </div>
+                </div>
+
+                <div style="margin:1rem 0;font-size:1.15rem;font-weight:700;">
+                    Ваш взвешенный балл: <span id="liveTotal">0.00</span> из 100
+                </div>
+
+                <div th:if="${windowOpen}" style="display:flex;gap:0.75rem;">
+                    <button type="submit" name="draft" value="true" class="btn btn-outline">Сохранить черновик</button>
+                    <button type="submit" name="draft" value="false" class="btn btn-primary">Сохранить оценку</button>
+                </div>
+            </form>
+
+            <div th:if="${windowClosed and !otherScores.isEmpty()}" style="margin-top:1.5rem;">
+                <h3>Оценки других членов жюри (окно оценки закрыто)</h3>
+                <table>
+                    <thead><tr><th>Жюри</th><th>Критерий</th><th>Балл</th></tr></thead>
+                    <tbody>
+                    <tr th:each="os : ${otherScores}">
+                        <td th:text="${os.jury.fullName}"></td>
+                        <td th:text="${os.criterion.name}"></td>
+                        <td th:text="${os.score}"></td>
+                    </tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</main>
+<script>
+    function recalcScore() {
+        let total = 0;
+        document.querySelectorAll('.score-input').forEach(inp => {
+            const val = parseFloat(inp.value);
+            const max = parseFloat(inp.dataset.max);
+            const w = parseFloat(inp.dataset.weight);
+            if (!isNaN(val) && max > 0) {
+                total += (val / max) * w;
+            }
+        });
+        document.getElementById('liveTotal').textContent = total.toFixed(2);
+    }
+    recalcScore();
+</script>
+</body>
+</html>

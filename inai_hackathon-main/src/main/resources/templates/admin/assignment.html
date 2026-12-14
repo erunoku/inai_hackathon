@@ -1,0 +1,351 @@
+<!DOCTYPE html>
+<html lang="ru" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head('Распределение менторов')}"></head>
+<body>
+<div th:replace="~{fragments/layout :: navbar}"></div>
+
+<div class="admin-shell">
+    <aside th:replace="~{fragments/layout :: adminSidebar('assignment')}"></aside>
+
+    <main class="admin-content">
+        <div th:replace="~{fragments/layout :: alerts}"></div>
+
+        <!-- ══════════════════════════════════════════
+             PAGE HEADER
+        ════════════════════════════════════════════ -->
+        <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:1rem;margin-bottom:1.5rem;">
+            <div>
+                <h1 style="margin:0 0 0.2rem;">Распределение менторов</h1>
+                <p style="margin:0;color:var(--muted);font-size:0.9rem;">
+                    Назначение, переназначение и авто-распределение (Round-Robin)
+                </p>
+            </div>
+
+            <!-- Hackathon selector -->
+            <form method="get" th:action="@{/admin/assignment}" style="display:flex;align-items:center;gap:0.5rem;">
+                <label for="hackathonId" style="font-weight:600;white-space:nowrap;">Хакатон:</label>
+                <select id="hackathonId" name="hackathonId" class="form-control"
+                        onchange="this.form.submit()" style="min-width:220px;">
+                    <option value="" th:selected="${selectedHackathon == null}">— Выберите хакатон —</option>
+                    <option th:each="h : ${hackathons}"
+                            th:value="${h.id}"
+                            th:text="${h.title}"
+                            th:selected="${selectedHackathon != null and h.id == selectedHackathon.id}">
+                    </option>
+                </select>
+            </form>
+        </div>
+
+        <!-- ══════════════════════════════════════════
+             NO HACKATHON SELECTED WARNING
+        ════════════════════════════════════════════ -->
+        <div th:if="${selectedHackathon == null}" class="alert alert-warning"
+             style="display:flex;align-items:center;gap:0.75rem;">
+            <span style="font-size:1.4rem;">⚠️</span>
+            <div>
+                <strong>Хакатон не выбран.</strong>
+                Пожалуйста, выберите хакатон в выпадающем списке выше, чтобы управлять распределением менторов.
+            </div>
+        </div>
+
+        <!-- ══════════════════════════════════════════
+             CONTENT — only when hackathon is selected
+        ════════════════════════════════════════════ -->
+        <div th:if="${selectedHackathon != null}">
+
+            <!-- ─── STATS ROW ─────────────────────────── -->
+            <div style="display:flex;gap:1rem;flex-wrap:wrap;margin-bottom:1.75rem;">
+                <div class="stat-card" style="flex:1;min-width:140px;">
+                    <div class="stat-value" th:text="${#lists.size(unassignedTeams)}"
+                         style="color:var(--warning,#d97706);">0</div>
+                    <div class="stat-label">Без ментора</div>
+                </div>
+                <div class="stat-card" style="flex:1;min-width:140px;">
+                    <div class="stat-value" th:text="${#lists.size(assignedTeams)}"
+                         style="color:var(--success,#059669);">0</div>
+                    <div class="stat-label">С ментором</div>
+                </div>
+                <div class="stat-card" style="flex:1;min-width:140px;">
+                    <div class="stat-value" th:text="${#lists.size(mentors)}">0</div>
+                    <div class="stat-label">Менторов</div>
+                </div>
+                <div class="stat-card" style="flex:1;min-width:140px;">
+                    <div class="stat-value"
+                         th:text="${#lists.size(mentors) > 0 ? (#lists.size(unassignedTeams) + #lists.size(assignedTeams)) + ' / ' + #lists.size(mentors) : '—'}">
+                        0
+                    </div>
+                    <div class="stat-label">Команды / Менторы</div>
+                </div>
+            </div>
+
+            <!-- ─── ROUND-ROBIN SECTION ───────────────── -->
+            <div class="card" style="margin-bottom:1.75rem;">
+                <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:0.75rem;
+                            padding:1rem 1.25rem;border-bottom:1px solid var(--border,#e2e8f0);">
+                    <div>
+                        <h2 style="margin:0;font-size:1.1rem;">🔄 Авто-распределение (Round-Robin)</h2>
+                        <p style="margin:0.2rem 0 0;color:var(--muted);font-size:0.85rem;">
+                            Равномерно распределить нераспределённые команды между менторами по кругу.
+                        </p>
+                    </div>
+                    <div style="display:flex;gap:0.5rem;align-items:center;flex-wrap:wrap;">
+                        <!-- Preview button -->
+                        <form method="post" th:action="@{/admin/assignment/round-robin-preview}">
+                            <input type="hidden" th:name="${_csrf.parameterName}" th:value="${_csrf.token}">
+                            <input type="hidden" name="hackathonId" th:value="${selectedHackathon.id}">
+                            <button type="submit" class="btn btn-secondary">
+                                👁 Предпросмотр
+                            </button>
+                        </form>
+                        <!-- Confirm button — only active when preview is loaded -->
+                        <form method="post" th:action="@{/admin/assignment/round-robin-confirm}">
+                            <input type="hidden" th:name="${_csrf.parameterName}" th:value="${_csrf.token}">
+                            <input type="hidden" name="hackathonId" th:value="${selectedHackathon.id}">
+                            <button type="submit" class="btn btn-success"
+                                    th:disabled="${roundRobinPreview == null}"
+                                    th:title="${roundRobinPreview == null ? 'Сначала выполните предпросмотр' : 'Подтвердить авто-распределение'}"
+                                    onclick="return confirm('Подтвердить авто-распределение менторов? Это действие нельзя отменить.')">
+                                ✅ Подтвердить
+                            </button>
+                        </form>
+                    </div>
+                </div>
+
+                <!-- Preview table -->
+                <div th:if="${roundRobinPreview != null}" style="padding:1rem 1.25rem;">
+                    <p style="margin:0 0 0.75rem;font-weight:600;color:var(--muted);">
+                        Предпросмотр — <span th:text="${#lists.size(roundRobinPreview)}">0</span> команд будет назначено:
+                    </p>
+                    <div style="overflow-x:auto;">
+                        <table class="table">
+                            <thead>
+                                <tr>
+                                    <th>#</th>
+                                    <th>Команда</th>
+                                    <th>Статус команды</th>
+                                    <th>Будет назначен ментор</th>
+                                    <th>Email ментора</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                <tr th:if="${#lists.isEmpty(roundRobinPreview)}">
+                                    <td colspan="5" style="text-align:center;color:var(--muted);">
+                                        Нет команд для распределения
+                                    </td>
+                                </tr>
+                                <tr th:each="entry,iter : ${roundRobinPreview}">
+                                    <td th:text="${iter.index + 1}">1</td>
+                                    <td>
+                                        <strong th:text="${entry['team'].name}">Команда</strong>
+                                    </td>
+                                    <td>
+                                        <span class="badge"
+                                              th:classappend="${entry['team'].status?.name() == 'APPROVED'} ? 'badge-success'
+                                                           : (${entry['team'].status?.name() == 'REJECTED'} ? 'badge-danger'
+                                                           : (${entry['team'].status?.name() == 'SUBMITTED'} ? 'badge-warning'
+                                                           : 'badge-secondary'))"
+                                              th:text="${entry['team'].status}">
+                                            DRAFT
+                                        </span>
+                                    </td>
+                                    <td th:text="${entry['mentor'].fullName}">
+                                        Ментор
+                                    </td>
+                                    <td style="color:var(--muted);font-size:0.875rem;"
+                                        th:text="${entry['mentor'].email}">
+                                        mentor@example.com
+                                    </td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+
+                <!-- Empty preview state -->
+                <div th:if="${roundRobinPreview == null}"
+                     style="padding:1.5rem 1.25rem;text-align:center;color:var(--muted);font-size:0.9rem;">
+                    Нажмите <strong>«Предпросмотр»</strong>, чтобы увидеть план распределения перед применением.
+                </div>
+            </div>
+
+            <!-- ─── UNASSIGNED TEAMS ───────────────────── -->
+            <div class="card" style="margin-bottom:1.75rem;">
+                <div style="padding:1rem 1.25rem;border-bottom:1px solid var(--border,#e2e8f0);
+                            display:flex;justify-content:space-between;align-items:center;">
+                    <h2 style="margin:0;font-size:1.1rem;">
+                        🔴 Команды без ментора
+                        <span class="badge badge-warning" style="font-size:0.8rem;vertical-align:middle;"
+                              th:text="${#lists.size(unassignedTeams)}">0</span>
+                    </h2>
+                </div>
+
+                <div style="overflow-x:auto;padding:0.25rem 0;">
+                    <table class="table">
+                        <thead>
+                            <tr>
+                                <th>#</th>
+                                <th>Команда</th>
+                                <th>Статус</th>
+                                <th>Участники</th>
+                                <th style="min-width:220px;">Назначить ментора</th>
+                                <th></th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <tr th:if="${#lists.isEmpty(unassignedTeams)}">
+                                <td colspan="6" style="text-align:center;color:var(--muted);padding:1.5rem;">
+                                    ✅ Все команды уже имеют ментора
+                                </td>
+                            </tr>
+                            <tr th:each="team,iter : ${unassignedTeams}">
+                                <td style="color:var(--muted);" th:text="${iter.index + 1}">1</td>
+                                <td>
+                                    <strong th:text="${team.name}">Команда</strong>
+                                </td>
+                                <td>
+                                    <span class="badge"
+                                          th:classappend="${team.status?.name() == 'APPROVED'} ? 'badge-success'
+                                                       : (${team.status?.name() == 'REJECTED'} ? 'badge-danger'
+                                                       : (${team.status?.name() == 'SUBMITTED'} ? 'badge-warning'
+                                                       : 'badge-secondary'))"
+                                          th:text="${team.status}">
+                                        DRAFT
+                                    </span>
+                                </td>
+                                <td style="color:var(--muted);" th:text="${team.members != null ? #lists.size(team.members) : 0}">0</td>
+                                <td>
+                                    <!-- Manual assign form inline -->
+                                    <form method="post" th:action="@{/admin/assignment/assign}"
+                                          style="display:flex;gap:0.4rem;align-items:center;"
+                                          th:id="${'assign-form-' + team.id}">
+                                        <input type="hidden" th:name="${_csrf.parameterName}" th:value="${_csrf.token}">
+                                        <input type="hidden" name="hackathonId" th:value="${selectedHackathon.id}">
+                                        <input type="hidden" name="teamId" th:value="${team.id}">
+                                        <select name="mentorId" class="form-control" style="flex:1;"
+                                                th:id="${'mentor-select-' + team.id}"
+                                                required>
+                                            <option value="">— ментор —</option>
+                                            <option th:each="mentor : ${mentors}"
+                                                    th:value="${mentor.id}"
+                                                    th:text="${mentor.fullName}">
+                                                Ментор
+                                            </option>
+                                        </select>
+                                        <button type="submit" class="btn btn-primary btn-sm">
+                                            Назначить
+                                        </button>
+                                    </form>
+                                </td>
+                                <td></td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+
+            <!-- ─── ASSIGNED TEAMS ────────────────────── -->
+            <div class="card">
+                <div style="padding:1rem 1.25rem;border-bottom:1px solid var(--border,#e2e8f0);
+                            display:flex;justify-content:space-between;align-items:center;">
+                    <h2 style="margin:0;font-size:1.1rem;">
+                        🟢 Команды с ментором
+                        <span class="badge badge-success" style="font-size:0.8rem;vertical-align:middle;"
+                              th:text="${#lists.size(assignedTeams)}">0</span>
+                    </h2>
+                </div>
+
+                <div style="overflow-x:auto;padding:0.25rem 0;">
+                    <table class="table">
+                        <thead>
+                            <tr>
+                                <th>#</th>
+                                <th>Команда</th>
+                                <th>Статус</th>
+                                <th>Текущий ментор</th>
+                                <th style="min-width:220px;">Переназначить</th>
+                                <th>Снять</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <tr th:if="${#lists.isEmpty(assignedTeams)}">
+                                <td colspan="6" style="text-align:center;color:var(--muted);padding:1.5rem;">
+                                    Нет команд с назначенным ментором
+                                </td>
+                            </tr>
+                            <tr th:each="team,iter : ${assignedTeams}">
+                                <td style="color:var(--muted);" th:text="${iter.index + 1}">1</td>
+                                <td>
+                                    <strong th:text="${team.name}">Команда</strong>
+                                </td>
+                                <td>
+                                    <span class="badge"
+                                          th:classappend="${team.status?.name() == 'APPROVED'} ? 'badge-success'
+                                                       : (${team.status?.name() == 'REJECTED'} ? 'badge-danger'
+                                                       : (${team.status?.name() == 'SUBMITTED'} ? 'badge-warning'
+                                                       : 'badge-secondary'))"
+                                          th:text="${team.status}">
+                                        DRAFT
+                                    </span>
+                                </td>
+                                <!-- Current mentor -->
+                                <td>
+                                    <span th:if="${assignmentMap[team.id] != null}"
+                                          th:text="${assignmentMap[team.id].fullName}"
+                                          style="font-weight:500;">
+                                        Ментор
+                                    </span>
+                                    <span th:if="${assignmentMap[team.id] != null}"
+                                          style="display:block;font-size:0.8rem;color:var(--muted);"
+                                          th:text="${assignmentMap[team.id].email}">
+                                    </span>
+                                    <span th:if="${assignmentMap[team.id] == null}" style="color:var(--muted);">—</span>
+                                </td>
+                                <!-- Reassign form -->
+                                <td>
+                                    <form method="post" th:action="@{/admin/assignment/reassign}"
+                                          style="display:flex;gap:0.4rem;align-items:center;"
+                                          th:id="${'reassign-form-' + team.id}">
+                                        <input type="hidden" th:name="${_csrf.parameterName}" th:value="${_csrf.token}">
+                                        <input type="hidden" name="hackathonId" th:value="${selectedHackathon.id}">
+                                        <input type="hidden" name="teamId" th:value="${team.id}">
+                                        <select name="newMentorId" class="form-control" style="flex:1;"
+                                                required>
+                                            <option value="">— новый ментор —</option>
+                                            <option th:each="mentor : ${mentors}"
+                                                    th:value="${mentor.id}"
+                                                    th:text="${mentor.fullName}"
+                                                    th:selected="${assignmentMap[team.id] != null and mentor.id == assignmentMap[team.id].id}">
+                                                Ментор
+                                            </option>
+                                        </select>
+                                        <button type="submit" class="btn btn-warning btn-sm">
+                                            Сменить
+                                        </button>
+                                    </form>
+                                </td>
+                                <!-- Unassign form -->
+                                <td>
+                                    <form method="post" th:action="@{/admin/assignment/unassign}">
+                                        <input type="hidden" th:name="${_csrf.parameterName}" th:value="${_csrf.token}">
+                                        <input type="hidden" name="hackathonId" th:value="${selectedHackathon.id}">
+                                        <input type="hidden" name="teamId" th:value="${team.id}">
+                                        <button type="submit" class="btn btn-danger btn-sm"
+                                                onclick="return confirm('Снять ментора с команды «' + this.form.closest('tr').querySelector('strong').textContent + '»?')">
+                                            Снять
+                                        </button>
+                                    </form>
+                                </td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+            <!-- /content block -->
+        </div>
+
+    </main>
+</div>
+
+<a th:replace="~{fragments/layout :: floatingSupport}"></a>
+</body>
+</html>

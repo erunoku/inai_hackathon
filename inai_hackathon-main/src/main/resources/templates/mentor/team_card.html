@@ -1,0 +1,133 @@
+<!DOCTYPE html>
+<html lang="ru" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head('Карточка команды (Ментор)')}"></head>
+<body>
+<div th:replace="~{fragments/layout :: navbar}"></div>
+<main class="container">
+    <div th:replace="~{fragments/layout :: alerts}"></div>
+
+    <div style="margin-bottom:1rem;">
+        <a th:href="@{/mentor/room}" class="btn btn-sm btn-outline">&larr; Назад в комнату</a>
+    </div>
+
+    <div class="grid grid-2">
+        <div>
+            <div class="card">
+                <h1 class="card-title" th:text="${team.name}">Команда</h1>
+                <p>Статус: <span class="badge badge-info" th:text="${team.status.label}"></span></p>
+                <p>Тимлид: <strong th:text="${team.teamlead.fullName}"></strong>
+                    (<span th:text="${team.teamlead.phone}"></span>
+                    <span th:if="${team.teamlead.telegram != null}" th:text="${', ' + team.teamlead.telegram}"></span>)
+                </p>
+                <h4>Состав команды</h4>
+                <ul>
+                    <li th:each="m : ${members}">
+                        <span th:text="${m.user.fullName}"></span> —
+                        <span style="color:var(--muted);" th:text="${m.user.educationSummary}"></span>
+                    </li>
+                </ul>
+            </div>
+
+            <div class="card">
+                <h2 class="card-title">Материалы заявки</h2>
+                <div th:if="${latestSubmission == null}" class="alert alert-warning">Ссылки ещё не отправлены.</div>
+                <div th:if="${latestSubmission != null}">
+                    <p style="font-size:0.85rem;color:var(--muted);">
+                        Актуальная версия: <strong th:text="${latestSubmission.version}"></strong>
+                        (<span th:text="${timeUtils.formatBishkek(latestSubmission.submittedAt)}"></span>)
+                    </p>
+                    <div style="display:flex;flex-direction:column;gap:0.6rem;">
+                        <div style="display:flex;justify-content:space-between;align-items:center;gap:0.5rem;">
+                            <a th:href="${latestSubmission.videoUrl}" target="_blank" rel="noopener noreferrer" class="btn btn-sm btn-outline">1. Открыть видео &#8599;</a>
+                            <form th:if="${!submitDeadlinePassed}" method="post" th:action="@{/mentor/teams/{id}/no-access(id=${team.id})}">
+                                <input type="hidden" name="whichLink" value="Видео">
+                                <button type="submit" class="btn btn-sm btn-warning">Нет доступа к ссылке</button>
+                            </form>
+                        </div>
+                        <div style="display:flex;justify-content:space-between;align-items:center;gap:0.5rem;">
+                            <a th:href="${latestSubmission.presentationUrl}" target="_blank" rel="noopener noreferrer" class="btn btn-sm btn-outline">2. Открыть презентацию &#8599;</a>
+                            <form th:if="${!submitDeadlinePassed}" method="post" th:action="@{/mentor/teams/{id}/no-access(id=${team.id})}">
+                                <input type="hidden" name="whichLink" value="Презентация">
+                                <button type="submit" class="btn btn-sm btn-warning">Нет доступа к ссылке</button>
+                            </form>
+                        </div>
+                        <div style="display:flex;justify-content:space-between;align-items:center;gap:0.5rem;">
+                            <a th:href="${latestSubmission.projectUrl}" target="_blank" rel="noopener noreferrer" class="btn btn-sm btn-outline">3. Открыть проект &#8599;</a>
+                            <form th:if="${!submitDeadlinePassed}" method="post" th:action="@{/mentor/teams/{id}/no-access(id=${team.id})}">
+                                <input type="hidden" name="whichLink" value="Проект">
+                                <button type="submit" class="btn btn-sm btn-warning">Нет доступа к ссылке</button>
+                            </form>
+                        </div>
+                    </div>
+
+                    <details th:if="${submissions.size() > 1}" style="margin-top:1rem;font-size:0.85rem;">
+                        <summary style="cursor:pointer;">История версий (<span th:text="${submissions.size()}"></span>)</summary>
+                        <ul>
+                            <li th:each="s : ${submissions}">
+                                Версия <strong th:text="${s.version}"></strong> — <span th:text="${timeUtils.formatBishkek(s.submittedAt)}"></span>
+                            </li>
+                        </ul>
+                    </details>
+                </div>
+            </div>
+        </div>
+
+        <div>
+            <div class="card">
+                <h2 class="card-title">Чек-лист допуска и решение по отсеву</h2>
+                <div th:if="${mentorDeadlinePassed}" class="alert alert-danger">
+                    Дедлайн работы менторов прошёл. Кнопки решений заблокированы.
+                </div>
+                <form method="post" th:action="@{/mentor/teams/{id}/decision(id=${team.id})}">
+                    <div class="form-group">
+                        <label>Чек-лист проверки:</label>
+                        <div th:each="line : ${checklistLines}" style="margin-bottom:0.35rem;">
+                            <label style="display:flex;align-items:center;gap:0.5rem;font-weight:400;">
+                                <input type="checkbox" name="checks" th:value="${line}">
+                                <span th:text="${line}"></span>
+                            </label>
+                        </div>
+                    </div>
+                    <div class="form-group">
+                        <label>Комментарий ментора (обязателен при отклонении — минимум 30 символов)</label>
+                        <textarea name="comment" class="form-control" rows="4" placeholder="Укажите замечания или обоснование..."></textarea>
+                    </div>
+                    <div style="display:flex;flex-wrap:wrap;gap:0.5rem;">
+                        <button type="submit" name="decision" value="PASS" class="btn btn-success"
+                                th:disabled="${mentorDeadlinePassed}">Пропустить к жюри</button>
+                        <button type="submit" name="decision" value="REWORK" class="btn btn-warning"
+                                th:disabled="${mentorDeadlinePassed or submitDeadlinePassed}">Вернуть на доработку</button>
+                        <button type="submit" name="decision" value="REJECT" class="btn btn-danger"
+                                th:disabled="${mentorDeadlinePassed}">Отклонить</button>
+                    </div>
+                </form>
+
+                <div th:if="${!decisions.isEmpty()}" style="margin-top:1rem;">
+                    <h4>История решений</h4>
+                    <div th:each="d : ${decisions}" style="font-size:0.85rem;padding:0.4rem 0;border-bottom:1px solid var(--border);">
+                        <strong th:text="${d.decision.label}"></strong> —
+                        <span th:text="${d.mentor.fullName}"></span>
+                        (<span th:text="${timeUtils.formatBishkek(d.decidedAt)}"></span>)
+                        <div th:if="${d.comment != null and !d.comment.isBlank()}" th:text="${d.comment}"></div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="card">
+                <h2 class="card-title">Лента обратной связи с командой</h2>
+                <div th:each="c : ${comments}" style="padding:0.5rem 0;border-bottom:1px solid var(--border);font-size:0.9rem;">
+                    <strong th:text="${c.author.fullName}"></strong>
+                    <span style="font-size:0.78rem;color:var(--muted);" th:text="${timeUtils.formatBishkek(c.createdAt)}"></span>
+                    <div th:text="${c.body}"></div>
+                </div>
+                <form th:if="${!team.hackathon.resultsPublished}" method="post"
+                      th:action="@{/mentor/teams/{id}/comment(id=${team.id})}" style="margin-top:0.75rem;display:flex;gap:0.5rem;">
+                    <input type="text" name="body" class="form-control" placeholder="Написать сообщение команде..." required>
+                    <button type="submit" class="btn btn-primary">Отправить</button>
+                </form>
+            </div>
+        </div>
+    </div>
+</main>
+</body>
+</html>

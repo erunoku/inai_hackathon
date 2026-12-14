@@ -1,0 +1,411 @@
+<!DOCTYPE html>
+<html lang="ru"
+      xmlns:th="http://www.thymeleaf.org"
+      xmlns:sec="http://www.thymeleaf.org/extras/spring-security">
+<head th:replace="~{fragments/layout :: head('Настройки платформы')}"></head>
+<body>
+
+<header th:replace="~{fragments/layout :: navbar}"></header>
+
+<div class="layout-container">
+
+    <!-- ═══════════════════════════ SIDEBAR ═══════════════════════════ -->
+    <aside th:replace="~{fragments/layout :: adminSidebar('settings')}"></aside>
+
+    <!-- ════════════════════════ MAIN CONTENT ════════════════════════ -->
+    <main class="content-area">
+
+        <!-- Page Header -->
+        <div class="page-header">
+            <div>
+                <h1 class="page-title">Настройки платформы</h1>
+                <p class="page-subtitle">Управление публичным контентом и конфигурацией платформы</p>
+            </div>
+        </div>
+
+        <!-- Alerts -->
+        <div th:replace="~{fragments/layout :: alerts}"></div>
+
+        <!-- ══════════════ SETTINGS FORM ══════════════ -->
+        <form th:action="@{/admin/settings/save}" method="post" id="settingsForm">
+            <!-- CSRF token -->
+            <input type="hidden" th:name="${_csrf.parameterName}" th:value="${_csrf.token}">
+
+            <!-- ── Tab Navigation ── -->
+            <div class="settings-tabs" role="tablist" aria-label="Разделы настроек">
+                <button type="button" class="settings-tab active"
+                        data-target="tab-about"    aria-selected="true">О нас</button>
+                <button type="button" class="settings-tab"
+                        data-target="tab-partners" aria-selected="false">Партнёры</button>
+                <button type="button" class="settings-tab"
+                        data-target="tab-faq"      aria-selected="false">FAQ</button>
+                <button type="button" class="settings-tab"
+                        data-target="tab-support"  aria-selected="false">Поддержка</button>
+                <button type="button" class="settings-tab"
+                        data-target="tab-institutions" aria-selected="false">Учебные заведения</button>
+            </div>
+
+            <!-- ───────────────────── Tab: About ───────────────────── -->
+            <div id="tab-about" class="settings-tab-panel card active">
+                <div class="card-header">
+                    <h2 class="card-title">
+                        <span class="tab-icon">📄</span>
+                        Страница «О нас»
+                    </h2>
+                    <span class="badge badge-info">Публичная страница</span>
+                </div>
+
+                <div class="alert alert-info" style="margin-bottom: 1.25rem;">
+                    Этот текст отображается на публичной странице
+                    <strong><a th:href="@{/about}" target="_blank">/about</a></strong>.
+                    Поддерживаются переносы строк.
+                </div>
+
+                <div class="form-group">
+                    <label class="form-label" for="about">Содержимое страницы «О нас»</label>
+                    <textarea id="about"
+                              name="about"
+                              class="form-control"
+                              rows="10"
+                              placeholder="Введите текст страницы «О нас»…"
+                              th:text="${aboutText}"></textarea>
+                    <span class="form-hint">Текст будет отображён с сохранением переносов строк (white-space: pre-wrap).</span>
+                </div>
+            </div>
+
+            <!-- ─────────────────── Tab: Partners ─────────────────── -->
+            <div id="tab-partners" class="settings-tab-panel card" style="display:none;">
+                <div class="card-header">
+                    <h2 class="card-title">
+                        <span class="tab-icon">🤝</span>
+                        Страница «Партнёры»
+                    </h2>
+                    <span class="badge badge-info">Публичная страница</span>
+                </div>
+
+                <div class="alert alert-info" style="margin-bottom: 1.25rem;">
+                    Этот текст отображается на публичной странице
+                    <strong><a th:href="@{/partners}" target="_blank">/partners</a></strong>.
+                </div>
+
+                <div class="form-group">
+                    <label class="form-label" for="partners">Содержимое страницы «Партнёры»</label>
+                    <textarea id="partners"
+                              name="partners"
+                              class="form-control"
+                              rows="8"
+                              placeholder="Введите текст страницы «Партнёры»…"
+                              th:text="${partnersText}"></textarea>
+                    <span class="form-hint">Укажите информацию о партнёрах платформы.</span>
+                </div>
+            </div>
+
+            <!-- ──────────────────── Tab: FAQ ──────────────────────── -->
+            <div id="tab-faq" class="settings-tab-panel card" style="display:none;">
+                <div class="card-header">
+                    <h2 class="card-title">
+                        <span class="tab-icon">❓</span>
+                        Страница «Вопросы и ответы»
+                    </h2>
+                    <span class="badge badge-info">Публичная страница</span>
+                </div>
+
+                <div class="alert alert-info" style="margin-bottom: 1.25rem;">
+                    Этот текст отображается на публичной странице
+                    <strong><a th:href="@{/faq}" target="_blank">/faq</a></strong>.
+                    Переносы строк сохраняются при отображении.
+                </div>
+
+                <div class="form-group">
+                    <label class="form-label" for="faq">Содержимое FAQ</label>
+                    <textarea id="faq"
+                              name="faq"
+                              class="form-control"
+                              rows="10"
+                              placeholder="Введите вопросы и ответы…"
+                              th:text="${faqText}"></textarea>
+                    <span class="form-hint">
+                        Контент поддерживает переносы строк. Рекомендуемый формат:
+                        <code>Вопрос?</code> → пустая строка → <code>Ответ.</code> → пустая строка.
+                    </span>
+                </div>
+            </div>
+
+            <!-- ───────────────── Tab: Support Contact ──────────────── -->
+            <div id="tab-support" class="settings-tab-panel card" style="display:none;">
+                <div class="card-header">
+                    <h2 class="card-title">
+                        <span class="tab-icon">📞</span>
+                        Контактная информация поддержки
+                    </h2>
+                    <span class="badge badge-warning">Контактные данные</span>
+                </div>
+
+                <div class="alert alert-info" style="margin-bottom: 1.25rem;">
+                    Эти данные отображаются на странице
+                    <strong><a th:href="@{/support}" target="_blank">/support</a></strong>
+                    и используются в письмах уведомлений.
+                </div>
+
+                <div class="form-group">
+                    <label class="form-label" for="supportContact">Контактная информация</label>
+                    <textarea id="supportContact"
+                              name="supportContact"
+                              class="form-control"
+                              rows="4"
+                              placeholder="Например: Email: support@inai.kg&#10;Телефон: +996 312 123-456&#10;Telegram: @inai_support"
+                              th:text="${supportContactText}"></textarea>
+                    <span class="form-hint">Укажите email, телефон или мессенджер службы поддержки.</span>
+                </div>
+            </div>
+
+            <!-- ──────────────── Tab: Institutions ───────────────── -->
+            <div id="tab-institutions" class="settings-tab-panel card" style="display:none;">
+                <div class="card-header">
+                    <h2 class="card-title">
+                        <span class="tab-icon">🏫</span>
+                        Список учебных заведений
+                    </h2>
+                    <span class="badge badge-primary">Регистрация</span>
+                </div>
+
+                <div class="alert alert-info" style="margin-bottom: 1.25rem;">
+                    Этот список используется в выпадающем меню при
+                    <strong><a th:href="@{/register}" target="_blank">регистрации</a></strong>
+                    участника. Значения хранятся внутри как строка через <code>|</code>.
+                </div>
+
+                <div class="form-group">
+                    <label class="form-label" for="institutions">Список учебных заведений</label>
+                    <!--
+                        The model provides institutionsText as a pipe-separated string.
+                        We render one institution per line so the admin can edit them easily.
+                        On save, the controller must join lines back with '|'.
+                    -->
+                    <textarea id="institutions"
+                              name="institutions"
+                              class="form-control institutions-textarea"
+                              rows="8"
+                              placeholder="INAI University&#10;КГТУ им. Раззакова&#10;КНУ им. Баласагына&#10;…"
+                              th:text="${institutionsText != null ? #strings.replace(institutionsText, '|', '\n') : ''}"></textarea>
+                    <span class="form-hint">
+                        Введите <strong>одно учебное заведение на каждой строке</strong>.
+                        Они появятся в выпадающем списке на странице регистрации.
+                    </span>
+                </div>
+
+                <!-- Live preview -->
+                <div class="institutions-preview">
+                    <p class="form-label" style="margin-bottom: .4rem;">Предпросмотр списка:</p>
+                    <ul id="institutionsPreview" class="institutions-preview-list">
+                        <!-- Populated by JS -->
+                    </ul>
+                </div>
+            </div>
+
+            <!-- ══════════════ Save Button ══════════════ -->
+            <div class="settings-actions">
+                <button type="submit" class="btn btn-primary btn-lg">
+                    💾 Сохранить все настройки
+                </button>
+                <a th:href="@{/admin}" class="btn btn-secondary">Отмена</a>
+            </div>
+
+        </form><!-- /form -->
+
+    </main>
+</div><!-- /layout-container -->
+
+<!-- ══════════════════════════ INLINE STYLES ══════════════════════════ -->
+<style>
+    /* Tab navigation */
+    .settings-tabs {
+        display: flex;
+        flex-wrap: wrap;
+        gap: .375rem;
+        margin-bottom: 1.25rem;
+        border-bottom: 2px solid var(--border, #e2e8f0);
+        padding-bottom: .75rem;
+    }
+
+    .settings-tab {
+        background: none;
+        border: 1px solid var(--border, #e2e8f0);
+        border-radius: 6px 6px 0 0;
+        padding: .5rem 1.1rem;
+        font-size: .875rem;
+        font-weight: 500;
+        cursor: pointer;
+        color: var(--text-secondary, #64748b);
+        transition: background .15s, color .15s, border-color .15s;
+    }
+
+    .settings-tab:hover {
+        background: var(--surface-hover, #f1f5f9);
+        color: var(--text-primary, #0f172a);
+    }
+
+    .settings-tab.active {
+        background: var(--primary, #2563eb);
+        border-color: var(--primary, #2563eb);
+        color: #fff;
+    }
+
+    /* Tab panels */
+    .settings-tab-panel {
+        margin-bottom: 1.5rem;
+        animation: fadeIn .2s ease;
+    }
+
+    @keyframes fadeIn { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
+
+    /* Card header row */
+    .card-header {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        flex-wrap: wrap;
+        gap: .5rem;
+        margin-bottom: 1rem;
+        padding-bottom: .75rem;
+        border-bottom: 1px solid var(--border, #e2e8f0);
+    }
+
+    .card-title {
+        margin: 0;
+        font-size: 1.1rem;
+        font-weight: 600;
+        display: flex;
+        align-items: center;
+        gap: .4rem;
+    }
+
+    .tab-icon { font-size: 1.1em; }
+
+    /* Labels & hints */
+    .form-label {
+        font-weight: 600;
+        display: block;
+        margin-bottom: .4rem;
+        color: var(--text-primary, #0f172a);
+    }
+
+    .form-hint {
+        display: block;
+        margin-top: .35rem;
+        font-size: .8rem;
+        color: var(--text-secondary, #64748b);
+    }
+
+    /* Institutions live preview */
+    .institutions-preview {
+        margin-top: 1rem;
+        background: var(--surface-alt, #f8fafc);
+        border: 1px dashed var(--border, #e2e8f0);
+        border-radius: 8px;
+        padding: .75rem 1rem;
+    }
+
+    .institutions-preview-list {
+        margin: 0;
+        padding-left: 1.25rem;
+        font-size: .875rem;
+        color: var(--text-primary, #0f172a);
+        columns: 2;
+        column-gap: 1.5rem;
+        list-style: disc;
+    }
+
+    .institutions-preview-list li { break-inside: avoid; margin-bottom: .2rem; }
+
+    /* Save actions bar */
+    .settings-actions {
+        display: flex;
+        align-items: center;
+        gap: .75rem;
+        padding-top: 1.25rem;
+        border-top: 2px solid var(--border, #e2e8f0);
+        margin-top: 1rem;
+    }
+
+    .btn-lg { padding: .65rem 1.75rem; font-size: 1rem; }
+
+    /* Monospace textarea hint */
+    .institutions-textarea { font-family: monospace; font-size: .875rem; }
+</style>
+
+<!-- ══════════════════════════ TAB + PREVIEW JS ══════════════════════════ -->
+<script th:inline="javascript">
+    (function () {
+        'use strict';
+
+        /* ── Tab switching ── */
+        var tabs   = document.querySelectorAll('.settings-tab');
+        var panels = document.querySelectorAll('.settings-tab-panel');
+
+        tabs.forEach(function (tab) {
+            tab.addEventListener('click', function () {
+                var targetId = this.getAttribute('data-target');
+
+                tabs.forEach(function (t) {
+                    t.classList.remove('active');
+                    t.setAttribute('aria-selected', 'false');
+                });
+                this.classList.add('active');
+                this.setAttribute('aria-selected', 'true');
+
+                panels.forEach(function (p) {
+                    if (p.id === targetId) {
+                        p.style.display = '';
+                        p.classList.add('active');
+                    } else {
+                        p.style.display = 'none';
+                        p.classList.remove('active');
+                    }
+                });
+            });
+        });
+
+        /* ── Institutions live preview ── */
+        var instTextarea = document.getElementById('institutions');
+        var previewList  = document.getElementById('institutionsPreview');
+
+        function renderPreview() {
+            var lines = instTextarea.value
+                .split('\n')
+                .map(function (l) { return l.trim(); })
+                .filter(function (l) { return l.length > 0; });
+
+            previewList.innerHTML = '';
+            if (lines.length === 0) {
+                previewList.innerHTML = '<li style="color:#94a3b8;list-style:none;">Список пуст</li>';
+                return;
+            }
+            lines.forEach(function (name) {
+                var li = document.createElement('li');
+                li.textContent = name;
+                previewList.appendChild(li);
+            });
+        }
+
+        if (instTextarea) {
+            instTextarea.addEventListener('input', renderPreview);
+            renderPreview(); // initial render
+        }
+
+        /* ── Warn before leaving with unsaved changes ── */
+        var form    = document.getElementById('settingsForm');
+        var changed = false;
+        form.addEventListener('input', function () { changed = true; });
+        form.addEventListener('submit', function () { changed = false; });
+        window.addEventListener('beforeunload', function (e) {
+            if (changed) {
+                e.preventDefault();
+                e.returnValue = 'Есть несохранённые изменения. Покинуть страницу?';
+            }
+        });
+    }());
+</script>
+
+</body>
+</html>
