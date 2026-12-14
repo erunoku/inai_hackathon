@@ -1,0 +1,121 @@
+<!DOCTYPE html>
+<html lang="ru" xmlns:th="http://www.thymeleaf.org" xmlns:sec="http://www.thymeleaf.org/extras/spring-security">
+<head th:fragment="head(title)">
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title th:text="${title} + ' — FIN-FUTURE 2026 | INAI.KG'">FIN-FUTURE 2026 — INAI.KG</title>
+    <link rel="stylesheet" th:href="@{/css/app.css}">
+</head>
+<body>
+
+<header th:fragment="navbar" class="topbar">
+    <div class="topbar-left">
+        <a th:href="@{/}" class="topbar-brand">
+            <span class="brand-mark">INAI.KG</span>
+            <span>FIN-FUTURE 2026</span>
+        </a>
+        <button type="button" id="navToggle" class="nav-toggle" aria-label="Открыть меню" aria-expanded="false" aria-controls="topbarNav"
+                onclick="var n=document.getElementById('topbarNav');var o=n.classList.toggle('is-open');this.setAttribute('aria-expanded',o);">
+            ☰
+        </button>
+    </div>
+
+    <nav id="topbarNav" class="topbar-nav" aria-label="Основная навигация">
+        <a th:href="@{/}">Хакатон</a>
+        <a th:href="@{/about}">О нас</a>
+        <a th:href="@{/partners}">Партнёры</a>
+        <a th:href="@{/faq}">Вопросы</a>
+        <a th:href="@{/leaderboard}">Лидерборд</a>
+
+        <th:block sec:authorize="isAnonymous()">
+            <a th:href="@{/login}" class="btn btn-sm btn-outline">Войти</a>
+            <a th:href="@{/register}" class="btn btn-sm btn-cta">Зарегистрироваться</a>
+        </th:block>
+
+        <th:block sec:authorize="isAuthenticated()">
+            <a th:href="@{/dashboard}">Кабинет</a>
+            <a th:href="@{/teams/my}">Моя команда</a>
+            <a th:if="${userRolesSet != null and userRolesSet.contains(T(kg.inai.hackathon.entity.enums.Role).MENTOR)}"
+               th:href="@{/mentor/room}">Комната ментора</a>
+            <a th:if="${userRolesSet != null and userRolesSet.contains(T(kg.inai.hackathon.entity.enums.Role).JURY)}"
+               th:href="@{/jury/teams}">Жюри</a>
+            <a th:if="${userRolesSet != null and userRolesSet.contains(T(kg.inai.hackathon.entity.enums.Role).ADMIN)}"
+               th:href="@{/admin}">Админ-панель</a>
+            <a th:if="${userRolesSet != null and userRolesSet.size() > 1}"
+               th:href="@{/workspace}" title="Сменить рабочее пространство">Пространства</a>
+            <a th:href="@{/profile}">
+                Профиль
+                <span th:if="${unreadCount != null and unreadCount > 0}" class="badge badge-danger"
+                      th:text="${unreadCount}">0</span>
+            </a>
+            <a th:href="@{/support}">Техподдержка</a>
+            <form th:action="@{/logout}" method="post" style="display:inline; margin:0;">
+                <button type="submit" class="link-btn">Выход</button>
+            </form>
+        </th:block>
+    </nav>
+</header>
+
+<aside th:fragment="adminSidebar(active)" class="sidebar" aria-label="Меню администратора">
+    <a th:href="@{/admin}" th:classappend="${active == 'dashboard'} ? 'active'">Дашборд</a>
+    <a th:href="@{/admin/hackathons}" th:classappend="${active == 'hackathons'} ? 'active'">Хакатоны</a>
+    <a th:href="@{/admin/users}" th:classappend="${active == 'users'} ? 'active'">Участники</a>
+    <a th:href="@{/admin/teams}" th:classappend="${active == 'teams'} ? 'active'">Команды</a>
+    <a th:href="@{/admin/mentors}" th:classappend="${active == 'mentors'} ? 'active'">Менторы</a>
+    <a th:href="@{/admin/assignment}" th:classappend="${active == 'assignment'} ? 'active'">Распределение</a>
+    <a th:href="@{/admin/jury}" th:classappend="${active == 'jury'} ? 'active'">Жюри</a>
+    <a th:href="@{/admin/results}" th:classappend="${active == 'results'} ? 'active'">Результаты</a>
+    <a th:href="@{/admin/audit}" th:classappend="${active == 'audit'} ? 'active'">Журнал</a>
+    <a th:href="@{/admin/support}" th:classappend="${active == 'support'} ? 'active'">Обращения</a>
+    <a th:href="@{/admin/settings}" th:classappend="${active == 'settings'} ? 'active'">Настройки</a>
+</aside>
+
+<div th:fragment="alerts">
+    <div th:if="${success}" class="alert alert-success" role="status" th:text="${success}"></div>
+    <div th:if="${error}" class="alert alert-danger" role="alert" th:text="${error}"></div>
+    <div th:if="${info}" class="alert alert-info" role="status" th:text="${info}"></div>
+</div>
+
+<a th:fragment="floatingSupport" th:href="@{/support}" class="floating-support">Техподдержка</a>
+
+<footer th:fragment="footer" class="site-footer">
+    <div class="footer-inner">
+        <div class="footer-brand">
+            <div class="topbar-brand">
+                <span class="brand-mark">INAI.KG</span>
+                <span>FIN-FUTURE 2026</span>
+            </div>
+            <p style="margin:0.35rem 0 0 0;max-width:340px;">
+                Кыргызско-Германский институт прикладной информатики (INAI.KG). Хакатон «Искусственный интеллект в финансах» для учащихся 8–11 классов и студентов 1–2 курсов колледжей.
+            </p>
+        </div>
+
+        <div>
+            <h3 class="footer-title">Навигация</h3>
+            <div class="footer-links">
+                <a th:href="@{/}">Актуальный хакатон</a>
+                <a th:href="@{/about}">О нас</a>
+                <a th:href="@{/partners}">Партнёры</a>
+                <a th:href="@{/faq}">Вопросы и ответы</a>
+                <a th:href="@{/leaderboard}">Лидерборд</a>
+            </div>
+        </div>
+
+        <div>
+            <h3 class="footer-title">Контакты</h3>
+            <div class="footer-links">
+                <a href="mailto:info@inai.kg">info@inai.kg</a>
+                <a href="tel:+996500549238">+996 500 549 238</a>
+                <span>улица Анкара, 1/5, Бишкек</span>
+                <a th:href="@{/support}">Написать в техподдержку</a>
+            </div>
+        </div>
+    </div>
+    <div class="footer-bottom">
+        <span>© 2026 INAI.KG — Платформа проведения хакатонов</span>
+        <span>FIN-FUTURE 2026 · AI &amp; FinTech</span>
+    </div>
+</footer>
+
+</body>
+</html>

@@ -1,0 +1,307 @@
+================================================================================
+INAI HACKATHON PLATFORM (FIN-FUTURE 2026)
+ПОДРОБНЫЙ ПЛАН ПЕРЕХОДА НА POSTGRESQL (SUPABASE), РАЗВЁРТЫВАНИЯ В СЕТИ,
+ПРОВЕРКИ БЕЗОПАСНОСТИ (PENTEST) И НАГРУЗОЧНОГО ТЕСТИРОВАНИЯ
+================================================================================
+
+1. КАК НЕ ДОПУСТИТЬ КОНФЛИКТОВ С ВРЕМЕННОЙ БД H2 И SUPABASE
+--------------------------------------------------------------------------------
+1.1. Изоляция профилей Spring Boot:
+  - Локальный профиль (по умолчанию): src/main/resources/application.properties
+    Остаётся на H2 (jdbc:h2:file:./data/hackathon;AUTO_SERVER=TRUE).
+  - Продакшн-профиль: src/main/resources/application-prod.properties
+    Активируется через переменную окружения SPRING_PROFILES_ACTIVE=prod.
+  - Файл ./data/hackathon.mv.db НЕ коммитится в Git и не попадает в Docker-образ.
+
+1.2. Изоляция схемы в PostgreSQL / Supabase (КРИТИЧНО!):
+  - В Supabase есть своя системная схема "auth" (где есть таблица auth.users).
+  - Чтобы наша таблица "users" и остальные 15 таблиц гарантированно не
+    пересекались ни с чем в Supabase, создайте отдельную схему "hackathon":
+      CREATE SCHEMA IF NOT EXISTS hackathon;
+  - В JDBC URL для prod укажите:
+      jdbc:postgresql://<HOST>:5432/postgres?currentSchema=hackathon&sslmode=require
+  - И в application-prod.properties:
+      spring.jpa.properties.hibernate.default_schema=hackathon
+
+1.3. Именование ограничений и индексов (единый стандарт для PostgreSQL):
+  - Первичные ключи:     pk_<table_name>
+  - Внешние ключи:       fk_<table_name>__<ref_table>
+  - Уникальные ключи:    uk_<table_name>__<columns>
+  - Индексы:             idx_<table_name>__<columns>
+
+================================================================================
+2. ПОЛНАЯ МОДЕЛЬ ДАННЫХ POSTGRESQL (16 ТАБЛИЦ И СВЯЗИ)
+================================================================================
+Все 16 таблиц соответствуют текущим JPA-сущностям в kg.inai.hackathon.entity:
+
+1) users (Пользователи)
+   - id             BIGSERIAL PRIMARY KEY (pk_users)
+   - full_name      VARCHAR(100) NOT NULL
+   - email          VARCHAR(150) NOT NULL UNIQUE (uk_users__email)
+   - password_hash  VARCHAR(255) NOT NULL (BCrypt)
+   - education_type VARCHAR(20) NOT NULL (SCHOOL | COLLEGE | UNIVERSITY)
+   - institution    VARCHAR(150) NOT NULL
+   - grade          SMALLINT NULL
+   - course         SMALLINT NULL
+   - faculty        VARCHAR(150) NULL
+   - telegram       VARCHAR(100) NULL
+   - phone          VARCHAR(20) NOT NULL
+   - instagram      VARCHAR(100) NULL
+   - extra_info     VARCHAR(500) NULL
+   - is_blocked     BOOLEAN NOT NULL DEFAULT FALSE
+   - failed_attempts INTEGER NOT NULL DEFAULT 0
+   - locked_until   TIMESTAMPTZ NULL
+   - reset_token    VARCHAR(120) NULL
+   - reset_token_expires_at TIMESTAMPTZ NULL
+   - created_at     TIMESTAMPTZ NOT NULL DEFAULT NOW()
+
+2) hackathons (Хакатоны)
+   - id             BIGSERIAL PRIMARY KEY (pk_hackathons)
+   - title          VARCHAR(200) NOT NULL
+   - short_description VARCHAR(300) NOT NULL
+   - task_text      TEXT NOT NULL
+   - banner_url     VARCHAR(500) NULL
+   - status         VARCHAR(20) NOT NULL (DRAFT..ARCHIVED)
+   - reg_start      TIMESTAMPTZ NOT NULL
+   - reg_deadline   TIMESTAMPTZ NOT NULL
+   - submit_deadline TIMESTAMPTZ NOT NULL
+   - mentor_deadline TIMESTAMPTZ NOT NULL
+   - jury_start     TIMESTAMPTZ NOT NULL
+   - jury_deadline  TIMESTAMPTZ NOT NULL
+   - results_date   TIMESTAMPTZ NOT NULL
+   - min_team_size  SMALLINT NOT NULL DEFAULT 1
+   - max_team_size  SMALLINT NOT NULL DEFAULT 5
+   - mentors_per_team SMALLINT NOT NULL DEFAULT 1
+   - require_all_mentors BOOLEAN NOT NULL DEFAULT FALSE
+   - auto_stages    BOOLEAN NOT NULL DEFAULT TRUE
+   - results_published BOOLEAN NOT NULL DEFAULT FALSE
+   - jury_mode      VARCHAR(30) NOT NULL DEFAULT 'ALL_EVALUATE_ALL'
+   - show_mentor_comment_to_jury BOOLEAN NOT NULL DEFAULT TRUE
+   - checklist_items TEXT NULL
+   Связь: 1:N -> criteria, 1:N -> teams, 1:N -> user_roles.
+
+3) user_roles (Роли пользователей по хакатонам)
+   - id             BIGSERIAL PRIMARY KEY (pk_user_roles)
+   - user_id        BIGINT NOT NULL REFERENCES users(id) ON DELETE CASCADE
+   - role           VARCHAR(20) NOT NULL (USER | MENTOR | JURY | ADMIN)
+   - hackathon_id   BIGINT NULL REFERENCES hackathons(id) ON DELETE CASCADE
+   - granted_by     BIGINT NULL REFERENCES users(id)
+   - granted_at     TIMESTAMPTZ NOT NULL DEFAULT NOW()
+   - Уникальный ключ: uk_user_roles__user_role_hack (user_id, role, hackathon_id)
+
+4) criteria (Критерии оценки)
+   - id             BIGSERIAL PRIMARY KEY (pk_criteria)
+   - hackathon_id   BIGINT NOT NULL REFERENCES hackathons(id) ON DELETE CASCADE
+   - name           VARCHAR(150) NOT NULL
+   - description    VARCHAR(500) NULL
+   - weight         SMALLINT NOT NULL CHECK (weight BETWEEN 1 AND 100)
+   - max_score      SMALLINT NOT NULL DEFAULT 10
+   - sort_order     SMALLINT NOT NULL DEFAULT 1
+   - Индекс: idx_criteria__hackathon (hackathon_id, sort_order)
+
+5) teams (Команды)
+   - id             BIGSERIAL PRIMARY KEY (pk_teams)
+   - hackathon_id   BIGINT NOT NULL REFERENCES hackathons(id) ON DELETE CASCADE
+   - name           VARCHAR(50) NOT NULL
+   - join_code      VARCHAR(6) NOT NULL UNIQUE (uk_teams__join_code)
+   - teamlead_id    BIGINT NOT NULL REFERENCES users(id)
+   - status         VARCHAR(20) NOT NULL (DRAFT..WINNER)
+   - prize_place    VARCHAR(100) NULL
+   - created_at     TIMESTAMPTZ NOT NULL DEFAULT NOW()
+   - Уникальный ключ: uk_teams__hack_name (hackathon_id, name)
+   - Индекс: idx_teams__hack_status (hackathon_id, status)
+
+6) team_members (Состав команд)
+   - team_id        BIGINT NOT NULL REFERENCES teams(id) ON DELETE CASCADE
+   - user_id        BIGINT NOT NULL REFERENCES users(id) ON DELETE CASCADE
+   - joined_at      TIMESTAMPTZ NOT NULL DEFAULT NOW()
+   - Составной PK:  pk_team_members (team_id, user_id)
+
+7) submissions (Версии заявок команд)
+   - id             BIGSERIAL PRIMARY KEY (pk_submissions)
+   - team_id        BIGINT NOT NULL REFERENCES teams(id) ON DELETE CASCADE
+   - version        SMALLINT NOT NULL
+   - video_url      VARCHAR(500) NOT NULL
+   - presentation_url VARCHAR(500) NOT NULL
+   - project_url    VARCHAR(500) NOT NULL
+   - submitted_by   BIGINT NOT NULL REFERENCES users(id)
+   - submitted_at   TIMESTAMPTZ NOT NULL DEFAULT NOW()
+   - Индекс: idx_submissions__team_version (team_id, version DESC)
+
+8) mentor_assignments (Закрепление команд за менторами, soft-delete)
+   - id             BIGSERIAL PRIMARY KEY (pk_mentor_assignments)
+   - team_id        BIGINT NOT NULL REFERENCES teams(id) ON DELETE CASCADE
+   - mentor_id      BIGINT NOT NULL REFERENCES users(id)
+   - assigned_by    BIGINT NOT NULL REFERENCES users(id)
+   - assigned_at    TIMESTAMPTZ NOT NULL DEFAULT NOW()
+   - is_active      BOOLEAN NOT NULL DEFAULT TRUE
+   - Индекс: idx_mentor_assignments__mentor_active (mentor_id, is_active)
+
+9) mentor_decisions (История решений менторов)
+   - id             BIGSERIAL PRIMARY KEY (pk_mentor_decisions)
+   - team_id        BIGINT NOT NULL REFERENCES teams(id) ON DELETE CASCADE
+   - mentor_id      BIGINT NOT NULL REFERENCES users(id)
+   - decision       VARCHAR(10) NOT NULL (PASS | REJECT | REWORK)
+   - comment        VARCHAR(1000) NULL
+   - checklist_json TEXT NULL
+   - decided_at     TIMESTAMPTZ NOT NULL DEFAULT NOW()
+   - Индекс: idx_mentor_decisions__team_date (team_id, decided_at DESC)
+
+10) team_comments (Лента комментариев ментор <-> команда)
+    - id            BIGSERIAL PRIMARY KEY (pk_team_comments)
+    - team_id       BIGINT NOT NULL REFERENCES teams(id) ON DELETE CASCADE
+    - author_id     BIGINT NOT NULL REFERENCES users(id)
+    - body          VARCHAR(2000) NOT NULL
+    - created_at    TIMESTAMPTZ NOT NULL DEFAULT NOW()
+
+11) jury_assignments (Пулы жюри для режима JuryMode.POOLS)
+    - team_id       BIGINT NOT NULL REFERENCES teams(id) ON DELETE CASCADE
+    - jury_id       BIGINT NOT NULL REFERENCES users(id) ON DELETE CASCADE
+    - assigned_at   TIMESTAMPTZ NOT NULL DEFAULT NOW()
+    - Составной PK: pk_jury_assignments (team_id, jury_id)
+
+12) jury_scores (Оценки жюри по критериям)
+    - id            BIGSERIAL PRIMARY KEY (pk_jury_scores)
+    - team_id       BIGINT NOT NULL REFERENCES teams(id) ON DELETE CASCADE
+    - jury_id       BIGINT NOT NULL REFERENCES users(id)
+    - criterion_id  BIGINT NOT NULL REFERENCES criteria(id) ON DELETE CASCADE
+    - score         SMALLINT NOT NULL
+    - comment       VARCHAR(500) NULL
+    - is_draft      BOOLEAN NOT NULL DEFAULT FALSE
+    - scored_at     TIMESTAMPTZ NOT NULL DEFAULT NOW()
+    - Уникальный ключ: uk_jury_scores__team_jury_crit (team_id, jury_id, criterion_id)
+    - Индекс: idx_jury_scores__team_jury (team_id, jury_id)
+
+13) audit_log (Неизменяемый журнал действий)
+    - id            BIGSERIAL PRIMARY KEY (pk_audit_log)
+    - actor_id      BIGINT NULL
+    - actor_name    VARCHAR(150) NULL
+    - actor_role    VARCHAR(50) NULL
+    - action        VARCHAR(50) NOT NULL
+    - entity        VARCHAR(50) NOT NULL
+    - entity_id     BIGINT NULL
+    - old_value     TEXT NULL
+    - new_value     TEXT NULL
+    - ip_address    VARCHAR(45) NULL
+    - created_at    TIMESTAMPTZ NOT NULL DEFAULT NOW()
+    - Индекс: idx_audit_log__created_actor (created_at DESC, actor_id)
+
+14) support_tickets (Обращения в техподдержку)
+    - id            BIGSERIAL PRIMARY KEY (pk_support_tickets)
+    - user_id       BIGINT NULL REFERENCES users(id)
+    - email         VARCHAR(150) NULL
+    - subject       VARCHAR(200) NOT NULL
+    - body          TEXT NOT NULL
+    - reply         TEXT NULL
+    - status        VARCHAR(20) NOT NULL (NEW | IN_PROGRESS | CLOSED)
+    - assigned_to   BIGINT NULL REFERENCES users(id)
+    - created_at    TIMESTAMPTZ NOT NULL DEFAULT NOW()
+    - closed_at     TIMESTAMPTZ NULL
+
+15) notifications (Уведомления пользователей)
+    - id            BIGSERIAL PRIMARY KEY (pk_notifications)
+    - user_id       BIGINT NOT NULL REFERENCES users(id) ON DELETE CASCADE
+    - type          VARCHAR(50) NOT NULL
+    - title         VARCHAR(200) NOT NULL
+    - body          TEXT NOT NULL
+    - is_read       BOOLEAN NOT NULL DEFAULT FALSE
+    - sent_email    BOOLEAN NOT NULL DEFAULT FALSE
+    - created_at    TIMESTAMPTZ NOT NULL DEFAULT NOW()
+    - Индекс: idx_notifications__user_read (user_id, is_read, created_at DESC)
+
+16) platform_settings (Настройки и редактируемые тексты платформы)
+    - setting_key   VARCHAR(100) PRIMARY KEY (pk_platform_settings)
+    - setting_value TEXT NOT NULL
+
+================================================================================
+3. ПОШАГОВЫЙ ПЛАН ЗАМЕНЫ H2 НА POSTGRESQL И РАЗВЁРТЫВАНИЯ В СЕТИ
+================================================================================
+Шаг 1. Подготовка базы в Supabase:
+  1.1. Создать проект в https://supabase.com/ (регион ближайший к Бишкеку, например Frankfurt/Singapore).
+  1.2. В SQL Editor выполнить:
+         CREATE SCHEMA IF NOT EXISTS hackathon;
+  1.3. Скопировать строку подключения (Session Pooler / Direct connection PostgreSQL):
+         Host, Port (5432 или 6543), Database (postgres), User, Password.
+
+Шаг 2. Изменения в проекте Spring Boot (при переходе на prod):
+  2.1. Добавить зависимость в pom.xml:
+         <dependency>
+             <groupId>org.postgresql</groupId>
+             <artifactId>postgresql</artifactId>
+             <scope>runtime</scope>
+         </dependency>
+         (При желании подключить org.flywaydb:flyway-core + flyway-database-postgresql
+          и перенести DDL из раздела 2 в src/main/resources/db/migration/V1__init.sql.)
+  2.2. Создать src/main/resources/application-prod.properties:
+         spring.datasource.url=${DB_URL}
+         spring.datasource.username=${DB_USER}
+         spring.datasource.password=${DB_PASS}
+         spring.datasource.driver-class-name=org.postgresql.Driver
+         spring.jpa.properties.hibernate.default_schema=hackathon
+         spring.jpa.properties.hibernate.jdbc.time_zone=UTC
+         spring.jpa.hibernate.ddl-auto=update   # после первого прогона переключить на validate
+         spring.h2.console.enabled=false        # ОБЯЗАТЕЛЬНО отключить в prod!
+         server.forward-headers-strategy=framework  # для корректного X-Forwarded-For за proxy
+         spring.thymeleaf.cache=true
+
+Шаг 3. Упаковка в Docker и деплой (Render.com / Koyeb / Railway / VPS):
+  3.1. Добавить Dockerfile в корень проекта:
+         FROM eclipse-temurin:17-jdk-alpine AS build
+         WORKDIR /app
+         COPY . .
+         RUN ./mvnw clean package -DskipTests
+         FROM eclipse-temurin:17-jre-alpine
+         WORKDIR /app
+         COPY --from=build /app/target/hackathon-platform-1.0.0.jar app.jar
+         EXPOSE 8080
+         ENTRYPOINT ["java", "-Xmx512m", "-jar", "app.jar"]
+  3.2. Подключить GitHub-репозиторий sagakri/inai_hackathon к Render / Koyeb.
+  3.3. Задать переменные окружения в панели хостинга:
+         SPRING_PROFILES_ACTIVE=prod
+         DB_URL=jdbc:postgresql://<HOST>:5432/postgres?currentSchema=hackathon&sslmode=require
+         DB_USER=<USER>
+         DB_PASS=<PASSWORD>
+  3.4. После деплоя проверить /actuator/health или главную страницу / по HTTPS.
+
+Шаг 4. Безопасность перед публичным тестом:
+  4.1. Сменить пароли всех демо-аккаунтов (admin@hackaton.kg, admin@inai.kg и т.д.)
+       или отключить DataInitializer в prod (@Profile("!prod")).
+  4.2. Подключить реальный SMTP (Spring Mail) вместо логирования OTP и ссылок сброса в консоль.
+  4.3. Убедиться, что /h2-console недоступен (404/403) в prod.
+
+================================================================================
+4. ПЛАН ПРОВЕРКИ БЕЗОПАСНОСТИ (PENTEST) И НАГРУЗОЧНОГО ТЕСТИРОВАНИЯ
+================================================================================
+4.1. Тестирование безопасности (попытки взлома):
+  [ ] IDOR / Обход прав доступа:
+      - Обычный участник шлёт POST /teams/{id}/submit чужой или своей команды -> должен быть 403.
+      - Ментор открывает GET /mentor/teams/{чужая_команда} -> должен быть 403.
+      - Жюри шлёт POST /jury/teams/{недопущенная_или_своя_команда}/score -> должен быть 403/ошибка COI.
+      - Участник обращается к /admin/** -> должен быть 403 / редирект на /login.
+      - Админ/Ментор/Жюри без прохождения /2fa пытается открыть /admin, /mentor/room -> перехват TwoFactorFilter.
+  [ ] Brute-force и Rate Limiting:
+      - 6 неверных попыток на POST /login -> блокировка аккаунта на 15 минут.
+      - 6 запросов подряд на POST /forgot-password -> блокировка на 15 минут.
+      - 11 запросов подряд на POST /teams/{id}/submit -> отказ по RateLimiterService.
+  [ ] CSRF и XSS:
+      - POST-запрос без _csrf токена -> отказ 403.
+      - Ввод <script>alert(1)</script> в название команды, ФИО, комментарий ментора ->
+        Thymeleaf th:text обязан экранировать разметку без выполнения скрипта.
+  [ ] SQL Injection:
+      - Попытки инъекций в поля поиска /admin/users, /admin/teams, /login ->
+        все запросы идут через Spring Data JPA / параметризованный JPQL.
+  [ ] Валидация ссылок и дедлайнов:
+      - Попытка отправить javascript:alert(1) в videoUrl/projectUrl -> отклонение по regex ^https?://.+.
+      - Попытка отправить работу или решение ментора с поддельной датой на клиенте после дедлайна ->
+        отклонение серверным Instant.now().
+
+4.2. Нагрузочное тестирование (по ТЗ 14.5: >= 300 одновременных пользователей, отклик < 2 сек):
+  - Инструмент: k6 или Apache JMeter.
+  - Сценарий 1 (Чтение): 300 виртуальных пользователей (VU) открывают /, /about, /leaderboard, /login.
+  - Сценарий 2 (Запись): 50–100 VU регистрируются, создают/вступают в команды, отправляют заявки.
+  - Что контролировать:
+      * HikariCP pool size (в Supabase/PostgreSQL задать spring.datasource.hikari.maximum-pool-size=15..20,
+        чтобы не упереться в лимит соединений PostgreSQL!).
+      * p95 время отклика < 2000 мс, 0 ошибок 500.
+      * Потребление RAM JVM (-Xmx512m / -Xmx1024m).
+================================================================================

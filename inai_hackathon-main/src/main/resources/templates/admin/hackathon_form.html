@@ -1,0 +1,118 @@
+<!DOCTYPE html>
+<html lang="ru" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head('Настройка хакатона')}"></head>
+<body>
+<div th:replace="~{fragments/layout :: navbar}"></div>
+<div class="admin-shell">
+    <aside th:replace="~{fragments/layout :: adminSidebar('hackathons')}"></aside>
+    <main class="admin-content">
+        <div th:replace="~{fragments/layout :: alerts}"></div>
+        <h1 th:text="${hackathon.id == null ? 'Создание хакатона' : 'Редактирование: ' + hackathon.title}"></h1>
+
+        <form method="post" th:action="@{/admin/hackathons/save}" class="card">
+            <input type="hidden" name="id" th:value="${hackathon.id}">
+
+            <div class="form-group">
+                <label>Название *</label>
+                <input type="text" name="title" class="form-control" th:value="${hackathon.title}" required maxlength="200">
+            </div>
+            <div class="form-group">
+                <label>Краткое описание (до 300 символов) *</label>
+                <input type="text" name="shortDescription" class="form-control" th:value="${hackathon.shortDescription}" required maxlength="300">
+            </div>
+            <div class="form-group">
+                <label>Полный текст условий задачи *</label>
+                <textarea name="taskText" class="form-control" rows="5" required th:text="${hackathon.taskText}"></textarea>
+            </div>
+            <div class="form-group">
+                <label>URL баннера (необязательно)</label>
+                <input type="text" name="bannerUrl" class="form-control" th:value="${hackathon.bannerUrl}">
+            </div>
+
+            <h3>Сроки этапов (Asia/Bishkek)</h3>
+            <div class="grid grid-2">
+                <div class="form-group"><label>Начало регистрации *</label><input type="datetime-local" name="regStartStr" class="form-control" th:value="${regStartStr}" required></div>
+                <div class="form-group"><label>Дедлайн регистрации *</label><input type="datetime-local" name="regDeadlineStr" class="form-control" th:value="${regDeadlineStr}" required></div>
+                <div class="form-group"><label>Дедлайн подачи работ *</label><input type="datetime-local" name="submitDeadlineStr" class="form-control" th:value="${submitDeadlineStr}" required></div>
+                <div class="form-group"><label>Дедлайн работы менторов *</label><input type="datetime-local" name="mentorDeadlineStr" class="form-control" th:value="${mentorDeadlineStr}" required></div>
+                <div class="form-group"><label>Начало окна оценки жюри *</label><input type="datetime-local" name="juryStartStr" class="form-control" th:value="${juryStartStr}" required></div>
+                <div class="form-group"><label>Конец окна оценки жюри *</label><input type="datetime-local" name="juryDeadlineStr" class="form-control" th:value="${juryDeadlineStr}" required></div>
+                <div class="form-group"><label>Дата объявления результатов *</label><input type="datetime-local" name="resultsDateStr" class="form-control" th:value="${resultsDateStr}" required></div>
+            </div>
+
+            <h3>Параметры команд и проверки</h3>
+            <div class="grid grid-4">
+                <div class="form-group"><label>Мин. размер команды</label><input type="number" name="minTeamSize" class="form-control" th:value="${hackathon.minTeamSize}" min="1" required></div>
+                <div class="form-group"><label>Макс. размер команды</label><input type="number" name="maxTeamSize" class="form-control" th:value="${hackathon.maxTeamSize}" min="1" required></div>
+                <div class="form-group"><label>Менторов на команду</label><input type="number" name="mentorsPerTeam" class="form-control" th:value="${hackathon.mentorsPerTeam}" min="1" required></div>
+                <div class="form-group">
+                    <label>Режим жюри</label>
+                    <select name="juryMode" class="form-control">
+                        <option th:each="jm : ${juryModes}" th:value="${jm}" th:text="${jm.label}" th:selected="${jm == hackathon.juryMode}"></option>
+                    </select>
+                </div>
+            </div>
+
+            <div style="display:flex;flex-wrap:wrap;gap:1.5rem;margin-bottom:1rem;">
+                <label><input type="checkbox" name="autoStages" value="true" th:checked="${hackathon.autoStages}"> Переключать этапы автоматически</label>
+                <label><input type="checkbox" name="showMentorCommentToJury" value="true" th:checked="${hackathon.showMentorCommentToJury}"> Показывать комментарий ментора жюри</label>
+                <label><input type="checkbox" name="requireAllMentors" value="true" th:checked="${hackathon.requireAllMentors}"> Требовать решение всех менторов</label>
+            </div>
+
+            <div class="form-group">
+                <label>Пункты чек-листа ментора (по одному на строке)</label>
+                <textarea name="checklistItems" class="form-control" rows="4" th:text="${hackathon.checklistItems}"></textarea>
+            </div>
+
+            <h3>Критерии оценки (сумма весов должна быть 100%)</h3>
+            <div id="criteriaList">
+                <div class="grid grid-4 crit-row" th:each="c : ${hackathon.criteria}" style="margin-bottom:0.5rem;align-items:end;">
+                    <div><label>Название</label><input type="text" name="critName" class="form-control" th:value="${c.name}" required></div>
+                    <div><label>Описание</label><input type="text" name="critDesc" class="form-control" th:value="${c.description}"></div>
+                    <div><label>Вес (%)</label><input type="number" name="critWeight" class="form-control crit-weight" th:value="${c.weight}" min="1" max="100" oninput="updateWeightSum()" required></div>
+                    <div style="display:flex;gap:0.4rem;align-items:end;">
+                        <div style="flex:1;"><label>Макс. балл</label><input type="number" name="critMax" class="form-control" th:value="${c.maxScore}" min="1" required></div>
+                        <button type="button" class="btn btn-sm btn-danger" onclick="this.closest('.crit-row').remove();updateWeightSum();">Удалить</button>
+                    </div>
+                </div>
+            </div>
+            <div style="display:flex;justify-content:space-between;align-items:center;margin:0.75rem 0 1.25rem 0;">
+                <button type="button" class="btn btn-sm btn-outline" onclick="addCriterion()">+ Добавить критерий</button>
+                <strong>Сумма весов: <span id="weightSum">100</span>%</strong>
+            </div>
+
+            <div style="display:flex;gap:0.75rem;">
+                <button type="submit" name="publishNow" value="false" class="btn btn-outline">Сохранить черновик</button>
+                <button type="submit" name="publishNow" value="true" class="btn btn-primary">Опубликовать</button>
+                <a th:href="@{/admin/hackathons}" class="btn btn-outline">Отмена</a>
+            </div>
+        </form>
+    </main>
+</div>
+<script>
+    function updateWeightSum() {
+        let sum = 0;
+        document.querySelectorAll('.crit-weight').forEach(i => sum += parseInt(i.value || '0', 10));
+        const el = document.getElementById('weightSum');
+        el.textContent = sum;
+        el.style.color = (sum === 100) ? 'var(--success)' : 'var(--danger)';
+    }
+    function addCriterion() {
+        const div = document.createElement('div');
+        div.className = 'grid grid-4 crit-row';
+        div.style = 'margin-bottom:0.5rem;align-items:end;';
+        div.innerHTML = `
+            <div><label>Название</label><input type="text" name="critName" class="form-control" required></div>
+            <div><label>Описание</label><input type="text" name="critDesc" class="form-control"></div>
+            <div><label>Вес (%)</label><input type="number" name="critWeight" class="form-control crit-weight" value="10" min="1" max="100" oninput="updateWeightSum()" required></div>
+            <div style="display:flex;gap:0.4rem;align-items:end;">
+                <div style="flex:1;"><label>Макс. балл</label><input type="number" name="critMax" class="form-control" value="10" min="1" required></div>
+                <button type="button" class="btn btn-sm btn-danger" onclick="this.closest('.crit-row').remove();updateWeightSum();">Удалить</button>
+            </div>`;
+        document.getElementById('criteriaList').appendChild(div);
+        updateWeightSum();
+    }
+    updateWeightSum();
+</script>
+</body>
+</html>

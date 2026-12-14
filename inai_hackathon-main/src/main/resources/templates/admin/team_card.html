@@ -1,0 +1,374 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org"
+      xmlns:sec="http://www.thymeleaf.org/extras/springsecurity6">
+<head>
+    <th:block th:replace="~{fragments/layout :: head('Admin - Team Detail')}"></th:block>
+</head>
+<body>
+<th:block th:replace="~{fragments/layout :: navbar}"></th:block>
+<div class="container-fluid">
+    <div class="row">
+        <aside th:replace="~{fragments/layout :: adminSidebar('teams')}"></aside>
+
+        <main class="col-md-10 content-area">
+
+            <!-- Page Header -->
+            <div class="page-header d-flex align-items-center justify-content-between flex-wrap gap-2">
+                <div>
+                    <a href="/admin/teams" class="btn btn-secondary btn-sm mb-1">
+                        &#8592; Back to Teams
+                    </a>
+                    <h2 class="mb-0" th:text="${team.name}">Team Name</h2>
+                    <small class="text-muted" th:text="${team.hackathon.title}">Hackathon</small>
+                </div>
+                <div class="d-flex align-items-center gap-2 flex-wrap">
+                    <!-- Status Badge -->
+                    <span th:switch="${team.status?.name()}">
+                        <span th:case="'ACTIVE'"    class="badge badge-success fs-6">ACTIVE</span>
+                        <span th:case="'REJECTED'"  class="badge badge-danger fs-6">REJECTED</span>
+                        <span th:case="'DISBANDED'" class="badge badge-secondary fs-6">DISBANDED</span>
+                        <span th:case="'PENDING'"   class="badge badge-warning fs-6">PENDING</span>
+                        <span th:case="*"           class="badge badge-secondary fs-6"
+                              th:text="${team.status}">UNKNOWN</span>
+                    </span>
+                    <!-- Prize Place Badge -->
+                    <span th:if="${team.prizePlace != null}"
+                          class="badge badge-warning fs-6">
+                        &#127942; Place #<span th:text="${team.prizePlace}">1</span>
+                    </span>
+                </div>
+            </div>
+
+            <th:block th:replace="~{fragments/layout :: alerts}"></th:block>
+
+            <div class="row g-3">
+
+                <!-- ═══════════════════════════════════════════════════════════
+                     LEFT COLUMN
+                     ═══════════════════════════════════════════════════════════ -->
+                <div class="col-lg-8">
+
+                    <!-- 1. Team Info Card -->
+                    <div class="card mb-3">
+                        <div class="card-header"><strong>Team Information</strong></div>
+                        <div class="card-body">
+                            <table class="table table-sm mb-0">
+                                <tbody>
+                                    <tr>
+                                        <th style="width:160px">Team ID</th>
+                                        <td th:text="${team.id}">—</td>
+                                    </tr>
+                                    <tr>
+                                        <th>Hackathon</th>
+                                        <td th:text="${team.hackathon.title}">—</td>
+                                    </tr>
+                                    <tr>
+                                        <th>Teamlead</th>
+                                        <td>
+                                            <span th:text="${team.teamlead?.fullName}">—</span>
+                                            <span class="badge badge-primary ms-1">Lead</span>
+                                        </td>
+                                    </tr>
+                                    <tr>
+                                        <th>Join Code</th>
+                                        <td>
+                                            <code th:text="${team.joinCode}">—</code>
+                                        </td>
+                                    </tr>
+                                    <tr>
+                                        <th>Created At</th>
+                                        <td th:text="${#temporals.format(team.createdAt, 'dd MMM yyyy, HH:mm')}">—</td>
+                                    </tr>
+                                    <tr th:if="${team.description != null and !#strings.isEmpty(team.description)}">
+                                        <th>Description</th>
+                                        <td th:text="${team.description}">—</td>
+                                    </tr>
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+
+                    <!-- 2. Members Table -->
+                    <div class="card mb-3">
+                        <div class="card-header"><strong>Members</strong></div>
+                        <div class="card-body p-0">
+                            <table class="table table-hover mb-0">
+                                <thead>
+                                    <tr>
+                                        <th>#</th>
+                                        <th>Full Name</th>
+                                        <th>User ID</th>
+                                        <th>Role</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    <tr th:each="member, iStat : ${team.members}">
+                                        <td th:text="${iStat.count}">1</td>
+                                        <td th:text="${member.user.fullName}">Name</td>
+                                        <td th:text="${member.user.id}">0</td>
+                                        <td>
+                                            <span th:if="${member.isTeamlead}"
+                                                  class="badge badge-primary">Teamlead</span>
+                                            <span th:unless="${member.isTeamlead}"
+                                                  class="badge badge-secondary">Member</span>
+                                        </td>
+                                    </tr>
+                                    <tr th:if="${#lists.isEmpty(team.members)}">
+                                        <td colspan="4" class="text-center text-muted">No members yet.</td>
+                                    </tr>
+                                </tbody>
+                            </table>
+                        </div>
+                        <!-- Change Teamlead Form (ADMIN only) -->
+                        <div class="card-footer" sec:authorize="hasRole('ADMIN')">
+                            <form th:action="@{/admin/teams/{id}/change-leader(id=${team.id})}"
+                                  method="post" class="d-flex align-items-center gap-2 flex-wrap">
+                                <input type="hidden" th:name="${_csrf.parameterName}" th:value="${_csrf.token}"/>
+                                <label class="form-label mb-0 me-1"><strong>Change Teamlead:</strong></label>
+                                <select name="newLeaderId" class="form-control" style="max-width:260px;" required>
+                                    <option value="" disabled selected>— Select member —</option>
+                                    <option th:each="member : ${team.members}"
+                                            th:value="${member.user.id}"
+                                            th:text="${member.user.fullName}"
+                                            th:selected="${member.user.id == team.teamlead?.id}">
+                                    </option>
+                                </select>
+                                <button type="submit" class="btn btn-primary btn-sm">Save</button>
+                            </form>
+                        </div>
+                    </div>
+
+                    <!-- 3. Submission Info Card -->
+                    <div class="card mb-3">
+                        <div class="card-header"><strong>Submission</strong></div>
+                        <div class="card-body" th:if="${submission != null}">
+                            <table class="table table-sm mb-0">
+                                <tbody>
+                                    <tr>
+                                        <th style="width:160px">Submitted At</th>
+                                        <td th:text="${#temporals.format(submission.submittedAt, 'dd MMM yyyy, HH:mm')}">—</td>
+                                    </tr>
+                                    <tr>
+                                        <th>Version</th>
+                                        <td th:text="${submission.version}">—</td>
+                                    </tr>
+                                    <tr th:if="${submission.projectLink != null}">
+                                        <th>Project Link</th>
+                                        <td>
+                                            <a th:href="${submission.projectLink}"
+                                               th:text="${submission.projectLink}"
+                                               target="_blank" rel="noopener">—</a>
+                                        </td>
+                                    </tr>
+                                    <tr th:if="${submission.presentationLink != null}">
+                                        <th>Presentation</th>
+                                        <td>
+                                            <a th:href="${submission.presentationLink}"
+                                               th:text="${submission.presentationLink}"
+                                               target="_blank" rel="noopener">—</a>
+                                        </td>
+                                    </tr>
+                                    <tr th:if="${submission.demoLink != null}">
+                                        <th>Demo Link</th>
+                                        <td>
+                                            <a th:href="${submission.demoLink}"
+                                               th:text="${submission.demoLink}"
+                                               target="_blank" rel="noopener">—</a>
+                                        </td>
+                                    </tr>
+                                </tbody>
+                            </table>
+                        </div>
+                        <div class="card-body text-muted" th:unless="${submission != null}">
+                            No submission yet.
+                        </div>
+                    </div>
+
+                    <!-- 4. Mentor Decisions Timeline -->
+                    <div class="card mb-3">
+                        <div class="card-header d-flex align-items-center justify-content-between">
+                            <strong>Mentor Decisions</strong>
+                            <span th:if="${currentMentor != null}"
+                                  class="text-muted small">
+                                Assigned mentor:
+                                <strong th:text="${currentMentor.fullName}">—</strong>
+                            </span>
+                        </div>
+                        <div class="card-body">
+                            <div th:if="${decisions == null or #lists.isEmpty(decisions)}"
+                                 class="text-muted">No decisions recorded.</div>
+                            <ul class="list-unstyled mb-0" th:unless="${decisions == null or #lists.isEmpty(decisions)}">
+                                <li th:each="d : ${decisions}" class="mb-3 pb-3 border-bottom">
+                                    <div class="d-flex align-items-center gap-2 mb-1">
+                                        <!-- Decision badge -->
+                                        <span th:switch="${d.decision?.name()}">
+                                            <span th:case="'PASS'"   class="badge badge-success">PASS</span>
+                                            <span th:case="'REJECT'" class="badge badge-danger">REJECT</span>
+                                            <span th:case="'REWORK'" class="badge badge-warning">REWORK</span>
+                                            <span th:case="*"        class="badge badge-secondary"
+                                                  th:text="${d.decision}">—</span>
+                                        </span>
+                                        <strong th:text="${d.mentor?.fullName}">Mentor</strong>
+                                        <small class="text-muted ms-auto"
+                                               th:text="${#temporals.format(d.decidedAt, 'dd MMM yyyy, HH:mm')}">—</small>
+                                    </div>
+                                    <p class="mb-0 text-muted" th:if="${d.comment != null}"
+                                       th:text="${d.comment}">Comment</p>
+                                </li>
+                            </ul>
+                        </div>
+                    </div>
+
+                    <!-- 5. Comments Section -->
+                    <div class="card mb-3">
+                        <div class="card-header"><strong>Comments Feed</strong></div>
+                        <div class="card-body">
+                            <div th:if="${comments == null or #lists.isEmpty(comments)}"
+                                 class="text-muted">No comments yet.</div>
+                            <ul class="list-unstyled mb-0" th:unless="${comments == null or #lists.isEmpty(comments)}">
+                                <li th:each="c : ${comments}" class="mb-3 pb-3 border-bottom">
+                                    <div class="d-flex align-items-center gap-2 mb-1">
+                                        <strong th:text="${c.author?.fullName}">Author</strong>
+                                        <span class="badge badge-secondary"
+                                              th:text="${c.authorRole}">ROLE</span>
+                                        <small class="text-muted ms-auto"
+                                               th:text="${#temporals.format(c.createdAt, 'dd MMM yyyy, HH:mm')}">—</small>
+                                    </div>
+                                    <p class="mb-0" th:text="${c.content}">Content</p>
+                                </li>
+                            </ul>
+                        </div>
+                    </div>
+
+                </div><!-- /col-lg-8 -->
+
+                <!-- ═══════════════════════════════════════════════════════════
+                     RIGHT COLUMN
+                     ═══════════════════════════════════════════════════════════ -->
+                <div class="col-lg-4">
+
+                    <!-- 6. Scoring Result Card -->
+                    <div class="card mb-3" th:if="${scoringResult != null}">
+                        <div class="card-header"><strong>Scoring Result</strong></div>
+                        <div class="card-body">
+                            <div class="row g-2 mb-3">
+                                <div class="col-6">
+                                    <div class="stat-card text-center p-3">
+                                        <div class="stat-value"
+                                             th:text="${#numbers.formatDecimal(scoringResult.totalScore, 1, 2)}">0.00</div>
+                                        <div class="stat-label text-muted small">Total Score</div>
+                                    </div>
+                                </div>
+                                <div class="col-6">
+                                    <div class="stat-card text-center p-3">
+                                        <div class="stat-value" th:text="${scoringResult.rank}">—</div>
+                                        <div class="stat-label text-muted small">Rank</div>
+                                    </div>
+                                </div>
+                            </div>
+                            <table class="table table-sm mb-0"
+                                   th:if="${scoringResult.criterionAvgMap != null and !scoringResult.criterionAvgMap.isEmpty()}">
+                                <thead>
+                                    <tr>
+                                        <th>Criterion</th>
+                                        <th class="text-end">Avg Score</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    <tr th:each="entry : ${scoringResult.criterionAvgMap}">
+                                        <td th:text="${entry.key}">Criterion</td>
+                                        <td class="text-end"
+                                            th:text="${#numbers.formatDecimal(entry.value, 1, 2)}">0.00</td>
+                                    </tr>
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+
+                    <!-- 7. Jury Scores Table -->
+                    <div class="card mb-3">
+                        <div class="card-header"><strong>Jury Scores</strong></div>
+                        <div class="card-body p-0">
+                            <table class="table table-sm mb-0">
+                                <thead>
+                                    <tr>
+                                        <th>Jury</th>
+                                        <th>Criterion</th>
+                                        <th class="text-center">Score</th>
+                                        <th class="text-center">Draft</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    <tr th:each="js : ${juryScores}">
+                                        <td th:text="${js.jury?.fullName}">—</td>
+                                        <td th:text="${js.criterion?.name}">—</td>
+                                        <td class="text-center" th:text="${js.score}">—</td>
+                                        <td class="text-center">
+                                            <span th:if="${js.isDraft}"
+                                                  class="badge badge-warning">Draft</span>
+                                            <span th:unless="${js.isDraft}"
+                                                  class="badge badge-success">Final</span>
+                                        </td>
+                                    </tr>
+                                    <tr th:if="${juryScores == null or #lists.isEmpty(juryScores)}">
+                                        <td colspan="4" class="text-center text-muted">No scores yet.</td>
+                                    </tr>
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+
+                    <!-- 8. Admin Actions Card -->
+                    <div class="card mb-3" sec:authorize="hasRole('ADMIN')">
+                        <div class="card-header"><strong>Admin Actions</strong></div>
+                        <div class="card-body d-flex flex-column gap-2">
+
+                            <!-- Reopen (only if REJECTED) -->
+                            <form th:if="${team.status?.name() == 'REJECTED'}"
+                                  th:action="@{/admin/teams/{id}/reopen(id=${team.id})}"
+                                  method="post">
+                                <input type="hidden" th:name="${_csrf.parameterName}" th:value="${_csrf.token}"/>
+                                <button type="submit" class="btn btn-success w-100">
+                                    &#9654; Reopen Team
+                                </button>
+                            </form>
+
+                            <!-- Disband (with JS confirm) -->
+                            <form th:action="@{/admin/teams/{id}/disband(id=${team.id})}"
+                                  method="post"
+                                  onsubmit="return confirm('Are you sure you want to DISBAND this team? This action cannot be undone.');">
+                                <input type="hidden" th:name="${_csrf.parameterName}" th:value="${_csrf.token}"/>
+                                <button type="submit" class="btn btn-danger w-100">
+                                    &#128683; Disband Team
+                                </button>
+                            </form>
+
+                            <!-- Set Prize Place -->
+                            <form th:action="@{/admin/teams/{id}/set-prize(id=${team.id})}"
+                                  method="post" class="d-flex align-items-center gap-2">
+                                <input type="hidden" th:name="${_csrf.parameterName}" th:value="${_csrf.token}"/>
+                                <label class="form-label mb-0 text-nowrap">Prize Place:</label>
+                                <input type="number"
+                                       name="place"
+                                       class="form-control"
+                                       min="1"
+                                       th:value="${team.prizePlace}"
+                                       placeholder="e.g. 1"
+                                       style="max-width:90px;"
+                                       required/>
+                                <button type="submit" class="btn btn-warning btn-sm text-nowrap">
+                                    &#127942; Save
+                                </button>
+                            </form>
+
+                        </div>
+                    </div>
+
+                </div><!-- /col-lg-4 -->
+
+            </div><!-- /row -->
+        </main>
+    </div>
+</div>
+</body>
+</html>

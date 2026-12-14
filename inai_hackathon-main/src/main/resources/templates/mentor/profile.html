@@ -1,0 +1,26 @@
+<!DOCTYPE html>
+<html lang="ru" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head('Профиль ментора')}"></head>
+<body>
+<div th:replace="~{fragments/layout :: navbar}"></div>
+<main class="container" style="max-width:760px;">
+    <div class="card">
+        <h1 class="card-title">Профиль ментора</h1>
+        <p><strong th:text="${mentor.fullName}"></strong> (<span th:text="${mentor.email}"></span>)</p>
+        <p>Телефон: <span th:text="${mentor.phone}"></span></p>
+
+        <div class="grid grid-3" style="grid-template-columns:repeat(3,1fr);margin:1rem 0;">
+            <div class="tile"><div class="tile-val" th:text="${passedCount}">0</div><div class="tile-lbl">Допущено</div></div>
+            <div class="tile"><div class="tile-val" th:text="${reworkCount}">0</div><div class="tile-lbl">На доработку</div></div>
+            <div class="tile"><div class="tile-val" th:text="${rejectedCount}">0</div><div class="tile-lbl">Отклонено</div></div>
+        </div>
+
+        <h3>Хакатоны, где вы назначены ментором</h3>
+        <ul>
+            <li th:each="r : ${mentorRoles}" th:text="${r.hackathon != null ? r.hackathon.title : '—'}"></li>
+        </ul>
+        <a th:href="@{/mentor/room}" class="btn btn-primary">В комнату ментора</a>
+    </div>
+</main>
+</body>
+</html>

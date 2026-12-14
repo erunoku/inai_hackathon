@@ -1,0 +1,286 @@
+<!DOCTYPE html>
+<html lang="ru" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head('Журнал аудита')}"></head>
+<body>
+<div th:replace="~{fragments/layout :: navbar}"></div>
+<div class="admin-shell">
+    <aside th:replace="~{fragments/layout :: adminSidebar('audit')}"></aside>
+    <main class="admin-content">
+        <div th:replace="~{fragments/layout :: alerts}"></div>
+
+        <!-- ══════════════════════ PAGE HEADER ══════════════════════ -->
+        <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:1rem;margin-bottom:1.25rem;">
+            <div>
+                <h1 style="margin:0;">Журнал аудита</h1>
+                <p style="margin:0.25rem 0 0;color:var(--muted);font-size:0.875rem;">
+                    Иммутабельная история действий — запись нельзя изменить или удалить.
+                </p>
+            </div>
+            <!-- CSV Export -->
+            <a th:href="@{/admin/audit/export(actor=${filterActor},
+                                               action=${filterAction},
+                                               entity=${filterEntity},
+                                               dateFrom=${filterDateFrom},
+                                               dateTo=${filterDateTo})}"
+               class="btn btn-secondary"
+               title="Скачать текущую выборку в формате CSV">
+                ⬇ Экспорт CSV
+            </a>
+        </div>
+
+        <!-- ══════════════════════ FILTER FORM ══════════════════════ -->
+        <div class="card" style="margin-bottom:1.25rem;">
+            <form method="get" th:action="@{/admin/audit}" class="audit-filter-form">
+                <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:0.75rem;align-items:flex-end;">
+
+                    <div class="form-group" style="margin:0;">
+                        <label for="filterActor" style="font-size:0.8rem;font-weight:600;color:var(--muted);">Актор (имя)</label>
+                        <input id="filterActor" type="text" name="actor" class="form-control"
+                               placeholder="Введите имя…"
+                               th:value="${filterActor}">
+                    </div>
+
+                    <div class="form-group" style="margin:0;">
+                        <label for="filterAction" style="font-size:0.8rem;font-weight:600;color:var(--muted);">Действие</label>
+                        <input id="filterAction" type="text" name="action" class="form-control"
+                               placeholder="Ключевое слово…"
+                               th:value="${filterAction}">
+                    </div>
+
+                    <div class="form-group" style="margin:0;">
+                        <label for="filterEntity" style="font-size:0.8rem;font-weight:600;color:var(--muted);">Тип объекта</label>
+                        <input id="filterEntity" type="text" name="entity" class="form-control"
+                               placeholder="Team, User…"
+                               th:value="${filterEntity}">
+                    </div>
+
+                    <div class="form-group" style="margin:0;">
+                        <label for="filterDateFrom" style="font-size:0.8rem;font-weight:600;color:var(--muted);">Дата с</label>
+                        <input id="filterDateFrom" type="date" name="dateFrom" class="form-control"
+                               th:value="${filterDateFrom}">
+                    </div>
+
+                    <div class="form-group" style="margin:0;">
+                        <label for="filterDateTo" style="font-size:0.8rem;font-weight:600;color:var(--muted);">Дата по</label>
+                        <input id="filterDateTo" type="date" name="dateTo" class="form-control"
+                               th:value="${filterDateTo}">
+                    </div>
+
+                    <div style="display:flex;gap:0.5rem;">
+                        <button type="submit" class="btn btn-primary" style="flex:1;">Фильтр</button>
+                        <a th:href="@{/admin/audit}" class="btn btn-secondary" title="Сбросить фильтры">✕ Сброс</a>
+                    </div>
+                </div>
+            </form>
+        </div>
+
+        <!-- ══════════════════════ SUMMARY COUNT ══════════════════════ -->
+        <div style="margin-bottom:0.75rem;display:flex;align-items:center;gap:0.75rem;">
+            <span style="font-size:0.875rem;color:var(--muted);">
+                Найдено записей:
+                <strong th:text="${logs.size()}">0</strong>
+                <th:block th:if="${filterActor != null and !#strings.isEmpty(filterActor)}">
+                    &nbsp;· актор: <em th:text="${filterActor}"></em>
+                </th:block>
+                <th:block th:if="${filterAction != null and !#strings.isEmpty(filterAction)}">
+                    &nbsp;· действие: <em th:text="${filterAction}"></em>
+                </th:block>
+                <th:block th:if="${filterEntity != null and !#strings.isEmpty(filterEntity)}">
+                    &nbsp;· объект: <em th:text="${filterEntity}"></em>
+                </th:block>
+                <th:block th:if="${filterDateFrom != null and !#strings.isEmpty(filterDateFrom)}">
+                    &nbsp;· с: <em th:text="${filterDateFrom}"></em>
+                </th:block>
+                <th:block th:if="${filterDateTo != null and !#strings.isEmpty(filterDateTo)}">
+                    &nbsp;по: <em th:text="${filterDateTo}"></em>
+                </th:block>
+            </span>
+            <span style="font-size:0.8rem;color:var(--muted);">
+                Страница <strong th:text="${currentPage + 1}">1</strong>
+                из <strong th:text="${totalPages > 0 ? totalPages : 1}">1</strong>
+            </span>
+        </div>
+
+        <!-- ══════════════════════ LEGEND ══════════════════════ -->
+        <div style="display:flex;gap:1rem;flex-wrap:wrap;margin-bottom:0.75rem;font-size:0.8rem;color:var(--muted);">
+            <span>Роли:</span>
+            <span style="display:flex;align-items:center;gap:0.35rem;">
+                <span style="display:inline-block;width:12px;height:12px;border-radius:2px;background:#fee2e2;border:1px solid #fca5a5;"></span>Администратор
+            </span>
+            <span style="display:flex;align-items:center;gap:0.35rem;">
+                <span style="display:inline-block;width:12px;height:12px;border-radius:2px;background:#ede9fe;border:1px solid #c4b5fd;"></span>Жюри
+            </span>
+            <span style="display:flex;align-items:center;gap:0.35rem;">
+                <span style="display:inline-block;width:12px;height:12px;border-radius:2px;background:#dbeafe;border:1px solid #93c5fd;"></span>Ментор
+            </span>
+            <span style="display:flex;align-items:center;gap:0.35rem;">
+                <span style="display:inline-block;width:12px;height:12px;border-radius:2px;background:#ffffff;border:1px solid #e2e8f0;"></span>Участник
+            </span>
+        </div>
+
+        <!-- ══════════════════════ TABLE ══════════════════════ -->
+        <div class="card" style="padding:0;overflow:hidden;">
+            <div class="table-wrap">
+                <table>
+                    <thead>
+                        <tr>
+                            <th style="width:3rem;">#</th>
+                            <th style="min-width:140px;">Время (Бишкек)</th>
+                            <th style="min-width:130px;">Актор</th>
+                            <th style="width:90px;">Роль</th>
+                            <th style="min-width:160px;">Действие</th>
+                            <th style="min-width:100px;">Тип объекта</th>
+                            <th style="width:70px;">ID объ.</th>
+                            <th style="min-width:200px;">Детали</th>
+                            <th style="min-width:110px;">IP-адрес</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <!-- Empty state -->
+                        <tr th:if="${logs.empty}">
+                            <td colspan="9" style="text-align:center;padding:2rem;color:var(--muted);">
+                                📋 Записи аудита не найдены. Попробуйте изменить фильтры.
+                            </td>
+                        </tr>
+
+                        <!--
+                            Row colour coding by actorRole:
+                              ADMIN  → light red   #fee2e2
+                              JURY   → light purple #ede9fe
+                              MENTOR → light blue   #dbeafe
+                              USER / other → white  (default)
+                        -->
+                        <tr th:each="log, iStat : ${logs}"
+                            th:style="${log.actorRole != null and log.actorRole == 'ADMIN'}  ? 'background:#fee2e2;' :
+                                      (${log.actorRole != null and log.actorRole == 'JURY'}   ? 'background:#ede9fe;' :
+                                      (${log.actorRole != null and log.actorRole == 'MENTOR'} ? 'background:#dbeafe;' : ''))">
+
+                            <!-- # (global sequential number) -->
+                            <td style="color:var(--muted);font-size:0.8rem;"
+                                th:text="${currentPage * 25 + iStat.index + 1}">1</td>
+
+                            <!-- Timestamp -->
+                            <td style="font-size:0.8rem;white-space:nowrap;"
+                                th:text="${timeUtils.formatBishkek(log.createdAt)}">—</td>
+
+                            <!-- Actor name -->
+                            <td style="font-weight:500;" th:text="${log.actorName}">—</td>
+
+                            <!-- Role badge -->
+                            <td>
+                                <span th:if="${log.actorRole == null}" class="badge" style="background:var(--muted);">—</span>
+
+                                <span th:if="${log.actorRole != null and log.actorRole == 'ADMIN'}"
+                                      class="badge badge-danger">ADMIN</span>
+
+                                <span th:if="${log.actorRole != null and log.actorRole == 'JURY'}"
+                                      class="badge badge-warning">JURY</span>
+
+                                <span th:if="${log.actorRole != null and log.actorRole == 'MENTOR'}"
+                                      class="badge badge-info">MENTOR</span>
+
+                                <span th:if="${log.actorRole != null
+                                              and log.actorRole != 'ADMIN'
+                                              and log.actorRole != 'JURY'
+                                              and log.actorRole != 'MENTOR'}"
+                                      class="badge badge-secondary"
+                                      th:text="${log.actorRole}">USER</span>
+                            </td>
+
+                            <!-- Action (monospace) -->
+                            <td><code style="font-size:0.8rem;word-break:break-all;"
+                                      th:text="${log.action}">—</code></td>
+
+                            <!-- Entity type -->
+                            <td style="font-size:0.875rem;" th:text="${log.entity}">—</td>
+
+                            <!-- Entity ID -->
+                            <td style="font-size:0.8rem;color:var(--muted);"
+                                th:text="${log.entityId != null ? '#' + log.entityId : '—'}">—</td>
+
+                            <!-- Detail (truncated to 80 chars) -->
+                            <td style="font-size:0.8rem;"
+                                th:if="${log.newValue == null or #strings.isEmpty(log.newValue)}">
+                                <span style="color:var(--muted);">—</span>
+                            </td>
+                            <td style="font-size:0.8rem;"
+                                th:if="${log.newValue != null and !#strings.isEmpty(log.newValue)}"
+                                th:title="${log.newValue}">
+                                <span th:text="${#strings.length(log.newValue) > 80
+                                                 ? #strings.substring(log.newValue, 0, 80) + '…'
+                                                 : log.newValue}">—</span>
+                            </td>
+
+                            <!-- IP address -->
+                            <td style="font-size:0.8rem;font-family:monospace;white-space:nowrap;"
+                                th:text="${log.ipAddress != null ? log.ipAddress : '—'}">—</td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+
+        <!-- ══════════════════════ PAGINATION ══════════════════════ -->
+        <div th:if="${totalPages > 1}"
+             style="display:flex;justify-content:center;align-items:center;gap:0.4rem;margin-top:1.25rem;flex-wrap:wrap;">
+
+            <!-- First -->
+            <a th:href="@{/admin/audit(actor=${filterActor},action=${filterAction},entity=${filterEntity},dateFrom=${filterDateFrom},dateTo=${filterDateTo},page=0)}"
+               class="btn btn-secondary"
+               th:classappend="${currentPage == 0} ? ' disabled'"
+               style="padding:0.3rem 0.6rem;font-size:0.8rem;"
+               aria-label="Первая страница">«</a>
+
+            <!-- Previous -->
+            <a th:href="@{/admin/audit(actor=${filterActor},action=${filterAction},entity=${filterEntity},dateFrom=${filterDateFrom},dateTo=${filterDateTo},page=${currentPage - 1})}"
+               class="btn btn-secondary"
+               th:classappend="${currentPage == 0} ? ' disabled'"
+               style="padding:0.3rem 0.6rem;font-size:0.8rem;"
+               aria-label="Предыдущая">‹</a>
+
+            <!-- Sliding window: show at most 7 page buttons around the current page -->
+            <th:block th:with="
+                windowStart=${currentPage > 3 ? currentPage - 3 : 0},
+                windowEnd=${currentPage + 3 < totalPages - 1 ? currentPage + 3 : totalPages - 1}">
+
+                <!-- Leading ellipsis -->
+                <span th:if="${windowStart > 0}"
+                      style="padding:0.3rem 0.5rem;color:var(--muted);font-size:0.8rem;">…</span>
+
+                <th:block th:each="p : ${#numbers.sequence(windowStart, windowEnd)}">
+                    <a th:href="@{/admin/audit(actor=${filterActor},action=${filterAction},entity=${filterEntity},dateFrom=${filterDateFrom},dateTo=${filterDateTo},page=${p})}"
+                       class="btn"
+                       th:classappend="${p == currentPage} ? ' btn-primary' : ' btn-secondary'"
+                       style="padding:0.3rem 0.65rem;font-size:0.8rem;"
+                       th:text="${p + 1}">1</a>
+                </th:block>
+
+                <!-- Trailing ellipsis -->
+                <span th:if="${windowEnd < totalPages - 1}"
+                      style="padding:0.3rem 0.5rem;color:var(--muted);font-size:0.8rem;">…</span>
+            </th:block>
+
+            <!-- Next -->
+            <a th:href="@{/admin/audit(actor=${filterActor},action=${filterAction},entity=${filterEntity},dateFrom=${filterDateFrom},dateTo=${filterDateTo},page=${currentPage + 1})}"
+               class="btn btn-secondary"
+               th:classappend="${currentPage + 1 >= totalPages} ? ' disabled'"
+               style="padding:0.3rem 0.6rem;font-size:0.8rem;"
+               aria-label="Следующая">›</a>
+
+            <!-- Last -->
+            <a th:href="@{/admin/audit(actor=${filterActor},action=${filterAction},entity=${filterEntity},dateFrom=${filterDateFrom},dateTo=${filterDateTo},page=${totalPages - 1})}"
+               class="btn btn-secondary"
+               th:classappend="${currentPage + 1 >= totalPages} ? ' disabled'"
+               style="padding:0.3rem 0.6rem;font-size:0.8rem;"
+               aria-label="Последняя">»</a>
+        </div>
+
+        <!-- ══════════════════════ BOTTOM NOTE ══════════════════════ -->
+        <p style="margin-top:1.5rem;font-size:0.8rem;color:var(--muted);text-align:center;">
+            🔒 Журнал аудита доступен только для чтения. Редактирование и удаление записей невозможно.
+        </p>
+
+    </main>
+</div>
+</body>
+</html>

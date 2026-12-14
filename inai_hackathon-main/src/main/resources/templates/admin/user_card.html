@@ -1,0 +1,108 @@
+<!DOCTYPE html>
+<html lang="ru" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head('Карточка участника')}"></head>
+<body>
+<div th:replace="~{fragments/layout :: navbar}"></div>
+<div class="admin-shell">
+    <aside th:replace="~{fragments/layout :: adminSidebar('users')}"></aside>
+    <main class="admin-content">
+        <div th:replace="~{fragments/layout :: alerts}"></div>
+        <div style="margin-bottom:1rem;"><a th:href="@{/admin/users}" class="btn btn-sm btn-outline">&larr; Все участники</a></div>
+
+        <div class="grid grid-2">
+            <div class="card">
+                <h1 class="card-title">Данные участника</h1>
+                <form method="post" th:action="@{/admin/users/{id}/update(id=${user.id})}">
+                    <div class="form-group"><label>ФИО</label><input type="text" name="fullName" class="form-control" th:value="${user.fullName}" required></div>
+                    <div class="form-group"><label>E-mail</label><input type="email" name="email" class="form-control" th:value="${user.email}" required></div>
+                    <div class="form-group">
+                        <label>Тип УЗ</label>
+                        <select name="educationType" class="form-control">
+                            <option th:each="et : ${eduTypes}" th:value="${et}" th:text="${et.label}" th:selected="${et == user.educationType}"></option>
+                        </select>
+                    </div>
+                    <div class="form-group"><label>Учебное заведение</label><input type="text" name="institution" class="form-control" th:value="${user.institution}" required></div>
+                    <div class="grid grid-3" style="grid-template-columns:repeat(3,1fr);">
+                        <div class="form-group"><label>Класс</label><input type="number" name="grade" class="form-control" th:value="${user.grade}"></div>
+                        <div class="form-group"><label>Курс</label><input type="number" name="course" class="form-control" th:value="${user.course}"></div>
+                        <div class="form-group"><label>Факультет</label><input type="text" name="faculty" class="form-control" th:value="${user.faculty}"></div>
+                    </div>
+                    <div class="grid grid-2">
+                        <div class="form-group"><label>Телефон</label><input type="text" name="phone" class="form-control" th:value="${user.phone}" required></div>
+                        <div class="form-group"><label>Telegram</label><input type="text" name="telegram" class="form-control" th:value="${user.telegram}"></div>
+                    </div>
+                    <div class="form-group"><label>Instagram</label><input type="text" name="instagram" class="form-control" th:value="${user.instagram}"></div>
+                    <div class="form-group"><label>Дополнительно</label><textarea name="extraInfo" class="form-control" rows="2" th:text="${user.extraInfo}"></textarea></div>
+                    <button type="submit" class="btn btn-primary">Сохранить</button>
+                </form>
+
+                <div style="display:flex;flex-wrap:wrap;gap:0.5rem;margin-top:1rem;padding-top:1rem;border-top:1px solid var(--border);">
+                    <form method="post" th:action="@{/admin/users/{id}/reset-password(id=${user.id})}">
+                        <button type="submit" class="btn btn-sm btn-outline">Сбросить пароль</button>
+                    </form>
+                    <form method="post" th:action="@{/admin/users/{id}/block(id=${user.id})}">
+                        <input type="hidden" name="blocked" th:value="${!user.blocked}">
+                        <button type="submit" class="btn btn-sm" th:classappend="${user.blocked} ? 'btn-success' : 'btn-warning'"
+                                th:text="${user.blocked ? 'Разблокировать' : 'Заблокировать'}"></button>
+                    </form>
+                    <form method="post" th:action="@{/admin/users/{id}/delete(id=${user.id})}"
+                          onsubmit="return confirm('Удалить учётную запись?')">
+                        <button type="submit" class="btn btn-sm btn-danger">Удалить учётную запись</button>
+                    </form>
+                </div>
+            </div>
+
+            <div>
+                <div class="card">
+                    <h2 class="card-title">Роли пользователя</h2>
+                    <table>
+                        <thead><tr><th>Роль</th><th>Хакатон</th><th></th></tr></thead>
+                        <tbody>
+                        <tr th:each="r : ${user.roles}">
+                            <td th:text="${r.role.label}"></td>
+                            <td th:text="${r.hackathon != null ? r.hackathon.title : 'Глобальная'}"></td>
+                            <td>
+                                <form th:if="${r.role.name() != 'USER'}" method="post" th:action="@{/admin/users/{id}/roles/revoke(id=${user.id})}">
+                                    <input type="hidden" name="userRoleId" th:value="${r.id}">
+                                    <button type="submit" class="btn btn-sm btn-danger">Отозвать</button>
+                                </form>
+                            </td>
+                        </tr>
+                        </tbody>
+                    </table>
+
+                    <form method="post" th:action="@{/admin/users/{id}/roles(id=${user.id})}" style="margin-top:1rem;display:flex;gap:0.5rem;flex-wrap:wrap;">
+                        <select name="role" class="form-control" style="width:auto;">
+                            <option th:each="rl : ${allRoles}" th:value="${rl}" th:text="${rl.label}"></option>
+                        </select>
+                        <select name="hackathonId" class="form-control" style="width:auto;">
+                            <option value="">— Хакатон (для Ментора/Жюри) —</option>
+                            <option th:each="h : ${hackathons}" th:value="${h.id}" th:text="${h.title}"></option>
+                        </select>
+                        <button type="submit" class="btn btn-sm btn-primary">Выдать роль</button>
+                    </form>
+                </div>
+
+                <div class="card">
+                    <h2 class="card-title">Команды</h2>
+                    <ul>
+                        <li th:each="t : ${userTeams}">
+                            <a th:href="@{/admin/teams/{id}(id=${t.id})}" th:text="${t.name}"></a>
+                            (<span th:text="${t.teamlead.id == user.id ? 'Тимлид' : 'Участник'}"></span>)
+                        </li>
+                    </ul>
+                </div>
+
+                <div class="card">
+                    <h2 class="card-title">История действий</h2>
+                    <div th:each="h : ${history}" style="font-size:0.82rem;padding:0.35rem 0;border-bottom:1px solid var(--border);">
+                        <strong th:text="${h.action}"></strong> — <span th:text="${timeUtils.formatBishkek(h.createdAt)}"></span>
+                        <div th:text="${h.newValue}"></div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </main>
+</div>
+</body>
+</html>

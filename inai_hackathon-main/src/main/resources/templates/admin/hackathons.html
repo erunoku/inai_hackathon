@@ -1,0 +1,63 @@
+<!DOCTYPE html>
+<html lang="ru" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head('Хакатоны (Админ)')}"></head>
+<body>
+<div th:replace="~{fragments/layout :: navbar}"></div>
+<div class="admin-shell">
+    <aside th:replace="~{fragments/layout :: adminSidebar('hackathons')}"></aside>
+    <main class="admin-content">
+        <div th:replace="~{fragments/layout :: alerts}"></div>
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:1rem;">
+            <h1 style="margin:0;">Список хакатонов</h1>
+            <a th:href="@{/admin/hackathons/new}" class="btn btn-primary">+ Создать хакатон</a>
+        </div>
+
+        <div class="card">
+            <div class="table-wrap">
+                <table>
+                    <thead>
+                    <tr>
+                        <th>Название</th>
+                        <th>Статус</th>
+                        <th>Сроки подачи</th>
+                        <th>Команд / Участников</th>
+                        <th>Действия</th>
+                    </tr>
+                    </thead>
+                    <tbody>
+                    <tr th:each="h : ${hackathons}">
+                        <td><strong th:text="${h.title}"></strong></td>
+                        <td><span class="badge badge-info" th:text="${h.status.label}"></span></td>
+                        <td th:text="${timeUtils.formatBishkek(h.regStart) + ' — ' + timeUtils.formatBishkek(h.submitDeadline)}"></td>
+                        <td th:text="${teamCounts.get(h.id) + ' / ' + memberCounts.get(h.id)}"></td>
+                        <td style="display:flex;flex-wrap:wrap;gap:0.35rem;align-items:center;">
+                            <a th:href="@{/admin/hackathons/{id}/edit(id=${h.id})}" class="btn btn-sm btn-outline">Открыть</a>
+                            <form th:if="${h.status.name() == 'DRAFT'}" method="post" th:action="@{/admin/hackathons/{id}/publish(id=${h.id})}">
+                                <button type="submit" class="btn btn-sm btn-success">Опубликовать</button>
+                            </form>
+                            <form method="post" th:action="@{/admin/hackathons/{id}/stage(id=${h.id})}" style="display:flex;gap:0.25rem;">
+                                <select name="status" class="form-control" style="padding:0.2rem;font-size:0.8rem;width:auto;">
+                                    <option th:each="st : ${statuses}" th:value="${st}" th:text="${st.label}" th:selected="${st == h.status}"></option>
+                                </select>
+                                <button type="submit" class="btn btn-sm btn-outline">Сменить</button>
+                            </form>
+                            <form method="post" th:action="@{/admin/hackathons/{id}/archive(id=${h.id})}"
+                                  onsubmit="const t=prompt('Для архивирования введите точное название хакатона:'); if(!t) return false; this.confirmTitle.value=t;">
+                                <input type="hidden" name="confirmTitle">
+                                <button type="submit" class="btn btn-sm btn-warning">Архивировать</button>
+                            </form>
+                            <form th:if="${teamCounts.get(h.id) == 0}" method="post" th:action="@{/admin/hackathons/{id}/delete(id=${h.id})}"
+                                  onsubmit="const t=prompt('Для удаления введите точное название хакатона:'); if(!t) return false; this.confirmTitle.value=t;">
+                                <input type="hidden" name="confirmTitle">
+                                <button type="submit" class="btn btn-sm btn-danger">Удалить</button>
+                            </form>
+                        </td>
+                    </tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </main>
+</div>
+</body>
+</html>

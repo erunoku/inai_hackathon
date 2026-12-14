@@ -1,0 +1,14 @@
+<!DOCTYPE html>
+<html lang="ru" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head('Ошибка')}"></head>
+<body>
+<div th:replace="~{fragments/layout :: navbar}"></div>
+<main class="container" style="max-width:600px;">
+    <div class="card">
+        <h1 class="card-title" style="color:var(--danger);" th:text="${errorTitle != null ? errorTitle : 'Ошибка'}">Ошибка</h1>
+        <p th:text="${errorMessage != null ? errorMessage : 'Произошла ошибка при обработке запроса.'}"></p>
+        <a th:href="@{/}" class="btn btn-primary">На главную</a>
+    </div>
+</main>
+</body>
+</html>

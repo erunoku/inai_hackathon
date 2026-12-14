@@ -1,0 +1,44 @@
+<!DOCTYPE html>
+<html lang="ru" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head('Вход')}"></head>
+<body>
+<div th:replace="~{fragments/layout :: navbar}"></div>
+<main class="container" style="max-width:480px;">
+    <div th:replace="~{fragments/layout :: alerts}"></div>
+    <div class="card">
+        <span class="badge badge-info" style="margin-bottom:0.65rem;">FIN-FUTURE 2026</span>
+        <h1 class="card-title" style="font-size:1.45rem;">Вход в систему</h1>
+        <form method="post" th:action="@{/login}">
+            <div class="form-group">
+                <label for="username">E-mail</label>
+                <input id="username" type="email" name="username" class="form-control" placeholder="name@example.com" required autofocus>
+            </div>
+            <div class="form-group">
+                <label for="password">Пароль</label>
+                <input id="password" type="password" name="password" class="form-control" required>
+            </div>
+            <button type="submit" class="btn btn-primary" style="width:100%;padding:0.7rem;">Войти</button>
+        </form>
+        <div style="display:flex;justify-content:space-between;margin-top:1rem;font-size:0.9rem;">
+            <a th:href="@{/forgot-password}">Забыли пароль?</a>
+            <a th:href="@{/register}">Регистрация</a>
+        </div>
+    </div>
+
+    <details class="card" style="font-size:0.85rem;" open>
+        <summary style="cursor:pointer;font-weight:600;color:#fff;">Демо-аккаунты прототипа</summary>
+        <ul style="margin:0.75rem 0 0 1.2rem;padding:0;color:var(--muted);">
+            <li><strong style="color:var(--text);">Администратор (2FA):</strong> admin@hackaton.kg (или admin@inai.kg) / Admin123 (или admin123)</li>
+            <li><strong style="color:var(--text);">Ментор 1 (2FA):</strong> mentor1@hackaton.kg / Mentor123</li>
+            <li><strong style="color:var(--text);">Жюри 1 (2FA):</strong> jury1@hackaton.kg / Jury123</li>
+            <li><strong style="color:var(--text);">Тимлид 1 (NeuralKG, одобрен):</strong> lead1@hackaton.kg / User1234</li>
+            <li><strong style="color:var(--text);">Тимлид 2 (FinFlow, на проверке):</strong> lead2@hackaton.kg / User1234</li>
+            <li><strong style="color:var(--text);">Тимлид 3 (EduBot, подан):</strong> lead3@hackaton.kg / User1234</li>
+            <li><strong style="color:var(--text);">Тимлид 4 (GreenTech, черновик):</strong> lead4@hackaton.kg / User1234</li>
+        </ul>
+        <p style="margin-top:0.6rem;color:var(--muted);font-size:0.8rem;">* Для ролей Администратор, Ментор и Жюри при входе открывается страница 2FA с подсказкой кода подтверждения для быстрого тестирования прототипа.</p>
+    </details>
+</main>
+<div th:replace="~{fragments/layout :: footer}"></div>
+</body>
+</html>

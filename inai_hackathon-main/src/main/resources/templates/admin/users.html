@@ -1,0 +1,85 @@
+<!DOCTYPE html>
+<html lang="ru" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head('Участники (Админ)')}"></head>
+<body>
+<div th:replace="~{fragments/layout :: navbar}"></div>
+<div class="admin-shell">
+    <aside th:replace="~{fragments/layout :: adminSidebar('users')}"></aside>
+    <main class="admin-content">
+        <div th:replace="~{fragments/layout :: alerts}"></div>
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:1rem;">
+            <h1 style="margin:0;">Участники (вся база)</h1>
+            <a th:href="@{/admin/users/export}" class="btn btn-sm btn-outline">Выгрузить CSV</a>
+        </div>
+
+        <form method="get" th:action="@{/admin/users}" class="card" style="display:flex;flex-wrap:wrap;gap:0.5rem;align-items:end;">
+            <div><label>Поиск (ФИО / email / тел)</label><input type="text" name="q" class="form-control" th:value="${q}"></div>
+            <div>
+                <label>Роль</label>
+                <select name="role" class="form-control">
+                    <option value="">Все</option>
+                    <option th:each="r : ${allRoles}" th:value="${r}" th:text="${r.label}" th:selected="${r == role}"></option>
+                </select>
+            </div>
+            <div>
+                <label>Учебное заведение</label>
+                <select name="eduType" class="form-control">
+                    <option value="">Все</option>
+                    <option th:each="et : ${eduTypes}" th:value="${et}" th:text="${et.label}" th:selected="${et == eduType}"></option>
+                </select>
+            </div>
+            <div>
+                <label>Статус</label>
+                <select name="blocked" class="form-control">
+                    <option value="">Все</option>
+                    <option value="false" th:selected="${blocked != null and !blocked}">Активен</option>
+                    <option value="true" th:selected="${blocked != null and blocked}">Заблокирован</option>
+                </select>
+            </div>
+            <button type="submit" class="btn btn-primary">Фильтр</button>
+        </form>
+
+        <div class="card">
+            <div class="table-wrap">
+                <table>
+                    <thead>
+                    <tr>
+                        <th>ФИО</th>
+                        <th>E-mail / Телефон</th>
+                        <th>Учебное заведение</th>
+                        <th>Роли</th>
+                        <th>Команды</th>
+                        <th>Статус</th>
+                    </tr>
+                    </thead>
+                    <tbody>
+                    <tr th:each="u : ${users}" style="cursor:pointer;" th:data-href="@{/admin/users/{id}(id=${u.id})}" onclick="window.location=this.dataset.href">
+                        <td><a th:href="@{/admin/users/{id}(id=${u.id})}"><strong th:text="${u.fullName}"></strong></a></td>
+                        <td><div th:text="${u.email}"></div><small th:text="${u.phone}"></small></td>
+                        <td th:text="${u.educationSummary}"></td>
+                        <td>
+                            <span th:each="r : ${u.roles}" class="badge badge-info" style="margin-right:2px;"
+                                  th:text="${r.role.label + (r.hackathon != null ? ' (' + r.hackathon.title + ')' : '')}"></span>
+                        </td>
+                        <td>
+                            <span th:each="t : ${userTeamsMap.get(u.id)}" class="badge badge-muted" th:text="${t.name}"></span>
+                        </td>
+                        <td>
+                            <span th:if="${!u.blocked}" class="badge badge-success">Активен</span>
+                            <span th:if="${u.blocked}" class="badge badge-danger">Заблокирован</span>
+                        </td>
+                    </tr>
+                    </tbody>
+                </table>
+            </div>
+            <div th:if="${totalPages > 1}" style="margin-top:1rem;display:flex;gap:0.4rem;">
+                <a th:each="i : ${#numbers.sequence(0, totalPages - 1)}"
+                   th:href="@{/admin/users(page=${i}, q=${q}, role=${role}, eduType=${eduType}, blocked=${blocked})}"
+                   th:text="${i + 1}" class="btn btn-sm"
+                   th:classappend="${i == currentPage} ? 'btn-primary' : 'btn-outline'"></a>
+            </div>
+        </div>
+    </main>
+</div>
+</body>
+</html>

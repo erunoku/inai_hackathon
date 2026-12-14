@@ -1,0 +1,21 @@
+<!DOCTYPE html>
+<html lang="ru" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head('Присоединение к команде')}"></head>
+<body>
+<div th:replace="~{fragments/layout :: navbar}"></div>
+<main class="container" style="max-width:460px;">
+    <div th:replace="~{fragments/layout :: alerts}"></div>
+    <div class="card">
+        <h1 class="card-title">Присоединение к команде</h1>
+        <form method="post" th:action="@{/teams/join}">
+            <div class="form-group">
+                <label>Код команды (6 символов)</label>
+                <input type="text" name="joinCode" class="form-control" maxlength="6" required
+                       style="text-transform:uppercase;letter-spacing:2px;font-weight:700;">
+            </div>
+            <button type="submit" class="btn btn-primary" style="width:100%;">Присоединиться</button>
+        </form>
+    </div>
+</main>
+</body>
+</html>

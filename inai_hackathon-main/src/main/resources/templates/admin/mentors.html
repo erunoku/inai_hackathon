@@ -1,0 +1,229 @@
+<!DOCTYPE html>
+<html lang="ru" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head('Менторы (Админ)')}"></head>
+<body>
+<div th:replace="~{fragments/layout :: navbar}"></div>
+<div class="admin-shell">
+    <aside th:replace="~{fragments/layout :: adminSidebar('mentors')}"></aside>
+    <main class="admin-content">
+        <div th:replace="~{fragments/layout :: alerts}"></div>
+
+        <!-- ══════════════════════════════════════════
+             PAGE HEADER
+        ════════════════════════════════════════════ -->
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:1.25rem;">
+            <h1 style="margin:0;">Менторы</h1>
+            <span class="badge badge-info"
+                  th:text="'Всего: ' + ${#lists.size(mentors)}">Всего: 0</span>
+        </div>
+
+        <!-- ══════════════════════════════════════════
+             HACKATHON SELECTOR FILTER
+        ════════════════════════════════════════════ -->
+        <div class="card" style="margin-bottom:1.25rem;">
+            <form method="get" th:action="@{/admin/mentors}"
+                  style="display:flex;flex-wrap:wrap;gap:0.75rem;align-items:flex-end;">
+                <div class="form-group" style="margin:0;flex:1;min-width:220px;">
+                    <label for="hackathonSelect">Фильтр по хакатону</label>
+                    <select id="hackathonSelect" name="hackathonId" class="form-control"
+                            onchange="this.form.submit()">
+                        <option value="">— Все хакатоны —</option>
+                        <option th:each="h : ${hackathons}"
+                                th:value="${h.id}"
+                                th:text="${h.title}"
+                                th:selected="${selectedHackathon != null and selectedHackathon.id == h.id}">
+                        </option>
+                    </select>
+                </div>
+                <button type="submit" class="btn btn-primary">Применить</button>
+                <a th:href="@{/admin/mentors}" class="btn btn-secondary">Сбросить</a>
+            </form>
+        </div>
+
+        <!-- ══════════════════════════════════════════
+             WARNING — NO HACKATHON SELECTED
+        ════════════════════════════════════════════ -->
+        <div th:if="${selectedHackathon == null}"
+             class="alert alert-warning"
+             style="display:flex;align-items:center;gap:0.5rem;">
+            <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" fill="currentColor"
+                 viewBox="0 0 16 16" style="flex-shrink:0;">
+                <path d="M8 1a7 7 0 1 0 0 14A7 7 0 0 0 8 1zm0 1a6 6 0 1 1 0 12A6 6 0 0 1 8 2z"/>
+                <path d="M7.25 4.5h1.5v4.5h-1.5zm0 5.5h1.5v1.5h-1.5z"/>
+            </svg>
+            Выберите хакатон, чтобы увидеть назначение команд и использовать действия
+            «Выдать / Отозвать» роль ментора.
+        </div>
+
+        <!-- ══════════════════════════════════════════
+             GRANT MENTOR ROLE FORM  (only when hackathon selected)
+        ════════════════════════════════════════════ -->
+        <div th:if="${selectedHackathon != null}" class="card" style="margin-bottom:1.25rem;">
+            <h3 style="margin:0 0 0.75rem;">
+                Выдать роль ментора
+                <small style="font-weight:400;color:var(--text-muted);"
+                       th:text="'для хакатона: ' + ${selectedHackathon.title}"></small>
+            </h3>
+
+            <!-- no eligible candidates notice -->
+            <div th:if="${#lists.isEmpty(candidates)}"
+                 class="alert alert-info" style="margin:0;">
+                Нет кандидатов, доступных для назначения в этот хакатон
+                (все подходящие пользователи уже являются менторами или имеют конфликт интересов).
+            </div>
+
+            <form th:if="${!#lists.isEmpty(candidates)}"
+                  method="post" th:action="@{/admin/mentors/grant}"
+                  style="display:flex;flex-wrap:wrap;gap:0.75rem;align-items:flex-end;">
+                <input type="hidden" name="hackathonId" th:value="${selectedHackathon.id}">
+                <div class="form-group" style="margin:0;flex:1;min-width:260px;">
+                    <label for="candidateSelect">Пользователь</label>
+                    <select id="candidateSelect" name="userId" class="form-control" required>
+                        <option value="">— Выберите пользователя —</option>
+                        <option th:each="c : ${candidates}"
+                                th:value="${c.id}"
+                                th:text="${c.fullName + ' (' + c.email + ')'}">
+                        </option>
+                    </select>
+                </div>
+                <button type="submit" class="btn btn-success">
+                    ✚ Назначить ментором
+                </button>
+            </form>
+        </div>
+
+        <!-- ══════════════════════════════════════════
+             MENTORS TABLE
+        ════════════════════════════════════════════ -->
+        <div class="card">
+            <!-- empty state -->
+            <div th:if="${#lists.isEmpty(mentors)}"
+                 style="text-align:center;padding:2rem;color:var(--text-muted);">
+                Менторы не найдены.
+            </div>
+
+            <div th:if="${!#lists.isEmpty(mentors)}" class="table-wrap">
+                <table>
+                    <thead>
+                    <tr>
+                        <th>#</th>
+                        <th>ФИО</th>
+                        <th>Email</th>
+                        <th>Телефон</th>
+                        <th>Учреждение</th>
+                        <th th:if="${selectedHackathon != null}"
+                            title="Команды, закреплённые за ментором в выбранном хакатоне">
+                            Назначенные команды
+                        </th>
+                        <th>Статус</th>
+                        <th>Действия</th>
+                    </tr>
+                    </thead>
+                    <tbody>
+                    <tr th:each="mentor, iter : ${mentors}">
+
+                        <!-- index -->
+                        <td style="color:var(--text-muted);width:2.5rem;"
+                            th:text="${iter.count}">1</td>
+
+                        <!-- full name → user detail -->
+                        <td>
+                            <a th:href="@{/admin/users/{id}(id=${mentor.id})}"
+                               style="font-weight:600;"
+                               th:text="${mentor.fullName}">ФИО</a>
+                        </td>
+
+                        <!-- email -->
+                        <td th:text="${mentor.email}">email</td>
+
+                        <!-- phone -->
+                        <td th:text="${mentor.phone != null ? mentor.phone : '—'}">—</td>
+
+                        <!-- institution -->
+                        <td th:text="${mentor.institution != null ? mentor.institution : '—'}">—</td>
+
+                        <!-- assigned teams (only when hackathon filter is active) -->
+                        <td th:if="${selectedHackathon != null}">
+                            <!-- no teams assigned -->
+                            <span th:if="${assignmentMap[mentor.id] == null or #lists.isEmpty(assignmentMap[mentor.id])}"
+                                  style="color:var(--text-muted);font-size:0.85rem;">нет</span>
+
+                            <!-- team badges with tooltip showing all names -->
+                            <th:block th:if="${assignmentMap[mentor.id] != null and !#lists.isEmpty(assignmentMap[mentor.id])}">
+                                <!-- count badge as summary tooltip trigger -->
+                                <span class="badge badge-info"
+                                      th:title="${#strings.listJoin(assignmentMap[mentor.id].![name], ', ')}"
+                                      th:text="${#lists.size(assignmentMap[mentor.id])} + ' команд(а)'"
+                                      style="cursor:default;margin-right:4px;">
+                                </span>
+                                <!-- individual team badges (up to 3 inline, rest hidden in tooltip) -->
+                                <th:block th:each="team, tStat : ${assignmentMap[mentor.id]}">
+                                    <span th:if="${tStat.index < 3}"
+                                          class="badge"
+                                          th:classappend="${team.status != null and team.status.name() == 'ACTIVE'} ? 'badge-success'
+                                                        : (${team.status != null and team.status.name() == 'DISQUALIFIED'} ? 'badge-danger' : 'badge-muted')"
+                                          th:text="${team.name}"
+                                          style="margin:1px;">
+                                    </span>
+                                    <span th:if="${tStat.index == 3}"
+                                          class="badge badge-muted"
+                                          th:title="${#strings.listJoin(assignmentMap[mentor.id].![name], ', ')}"
+                                          th:text="'+' + (${#lists.size(assignmentMap[mentor.id])} - 3) + ' ещё'"
+                                          style="cursor:default;margin:1px;">
+                                    </span>
+                                </th:block>
+                            </th:block>
+                        </td>
+
+                        <!-- blocked status -->
+                        <td>
+                            <span th:if="${!mentor.blocked}" class="badge badge-success">Активен</span>
+                            <span th:if="${mentor.blocked}"  class="badge badge-danger">Заблокирован</span>
+                        </td>
+
+                        <!-- actions -->
+                        <td style="white-space:nowrap;">
+                            <a th:href="@{/admin/users/{id}(id=${mentor.id})}"
+                               class="btn btn-sm btn-secondary"
+                               style="margin-right:4px;">Профиль</a>
+
+                            <!-- Revoke: only when hackathon selected -->
+                            <form th:if="${selectedHackathon != null}"
+                                  method="post" th:action="@{/admin/mentors/revoke}"
+                                  style="display:inline;"
+                                  th:id="'revokeForm-' + ${mentor.id}">
+                                <input type="hidden" name="mentorId"    th:value="${mentor.id}">
+                                <input type="hidden" name="hackathonId" th:value="${selectedHackathon.id}">
+                                <button type="button" class="btn btn-sm btn-danger"
+                                        th:data-id="${mentor.id}"
+                                        th:data-name="${mentor.fullName}"
+                                        onclick="confirmRevoke(this.dataset.id, this.dataset.name)">
+                                    Отозвать
+                                </button>
+                            </form>
+                        </td>
+                    </tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+
+    </main>
+</div><!-- /admin-shell -->
+
+<!-- ══════════════════════════════════════════
+     REVOKE CONFIRMATION DIALOG
+════════════════════════════════════════════ -->
+<script th:inline="none">
+    function confirmRevoke(mentorId, fullName) {
+        var msg = 'Отозвать роль ментора у пользователя «' + fullName + '» для данного хакатона?\n\n'
+                + 'Команды, закреплённые за ментором, будут откреплены.';
+        if (window.confirm(msg)) {
+            var form = document.getElementById('revokeForm-' + mentorId);
+            if (form) form.submit();
+        }
+    }
+</script>
+
+</body>
+</html>

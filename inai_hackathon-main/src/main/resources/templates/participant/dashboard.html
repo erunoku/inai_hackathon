@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html lang="ru" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head('Кабинет участника')}"></head>
+<body>
+<div th:replace="~{fragments/layout :: navbar}"></div>
+<main class="container">
+    <div th:replace="~{fragments/layout :: alerts}"></div>
+
+    <div class="grid grid-2">
+        <div class="card" th:if="${nearestHackathon != null}"
+             th:style="${deadlineUrgent} ? 'border-color:#dc2626;background:#fef2f2;' : ''">
+            <h2 class="card-title" th:style="${deadlineUrgent} ? 'color:#b91c1c;' : ''">Дедлайн хакатона</h2>
+            <p><strong th:text="${nearestHackathon.title}"></strong></p>
+            <p>Приём работ до: <strong th:text="${timeUtils.formatBishkek(nearestHackathon.submitDeadline)}"></strong> (Asia/Bishkek)</p>
+            <p id="countdown" style="font-size:1.2rem;font-weight:700;"
+               th:attr="data-deadline=${nearestHackathon.submitDeadline.toEpochMilli()}"></p>
+        </div>
+
+        <div class="card">
+            <h2 class="card-title">Быстрые действия</h2>
+            <div style="display:flex;flex-wrap:wrap;gap:0.75rem;">
+                <a th:if="${#lists.isEmpty(myTeams)}" th:href="@{/teams/create}" class="btn btn-primary">СОЗДАТЬ КОМАНДУ</a>
+                <a th:if="${#lists.isEmpty(myTeams)}" th:href="@{/teams/join}" class="btn btn-outline">ПРИСОЕДИНИТЬСЯ К КОМАНДЕ</a>
+                <a th:if="${!#lists.isEmpty(myTeams)}" th:href="@{/teams/{id}(id=${myTeams[0].id})}" class="btn btn-primary">Моя команда</a>
+                <a th:href="@{/leaderboard}" class="btn btn-outline">LEADERBOARD</a>
+            </div>
+        </div>
+    </div>
+
+    <div class="card">
+        <h2 class="card-title">Актуальные хакатоны</h2>
+        <div th:if="${#lists.isEmpty(activeHackathons)}" class="alert alert-info">Сейчас нет активных хакатонов.</div>
+        <div class="grid grid-2">
+            <div class="card" th:each="h : ${activeHackathons}" style="margin:0;">
+                <span class="badge badge-info" th:text="${h.status.label}"></span>
+                <h3 class="card-title" th:text="${h.title}" style="margin-top:0.5rem;"></h3>
+                <p th:text="${h.shortDescription}"></p>
+                <a th:href="@{/hackathons/{id}(id=${h.id})}" class="btn btn-sm btn-primary">Подробнее</a>
+            </div>
+        </div>
+    </div>
+</main>
+<div th:replace="~{fragments/layout :: floatingSupport}"></div>
+<script>
+    const el = document.getElementById('countdown');
+    if (el) {
+        const target = parseInt(el.dataset.deadline, 10);
+        const tick = () => {
+            const diff = target - Date.now();
+            if (diff <= 0) { el.textContent = 'Приём работ завершён'; return; }
+            const d = Math.floor(diff / 86400000);
+            const h = Math.floor((diff % 86400000) / 3600000);
+            const m = Math.floor((diff % 3600000) / 60000);
+            el.textContent = `Осталось: ${d}д ${h}ч ${m}м`;
+        };
+        tick();
+        setInterval(tick, 30000);
+    }
+</script>
+</body>
+</html>

@@ -1,0 +1,45 @@
+<!DOCTYPE html>
+<html lang="ru" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head('Мои оценки (Жюри)')}"></head>
+<body>
+<div th:replace="~{fragments/layout :: navbar}"></div>
+<main class="container">
+    <div class="card">
+        <div style="display:flex;justify-content:space-between;align-items:center;">
+            <h1 class="card-title" style="margin:0;">Мои оценки</h1>
+            <a th:href="@{/jury/my-scores/export}" class="btn btn-sm btn-outline">Выгрузить CSV</a>
+        </div>
+        <div th:if="${scoresByTeam.isEmpty()}" style="margin-top:1rem;color:var(--muted);">Вы ещё не выставили финальные оценки.</div>
+        <div class="table-wrap" th:if="${!scoresByTeam.isEmpty()}" style="margin-top:1rem;">
+            <table>
+                <thead>
+                <tr>
+                    <th>Команда</th>
+                    <th>Хакатон</th>
+                    <th>Баллы по критериям</th>
+                    <th>Мой итог (%)</th>
+                    <th>Средний балл по всем жюри</th>
+                </tr>
+                </thead>
+                <tbody>
+                <tr th:each="entry : ${scoresByTeam}">
+                    <td><strong th:text="${entry.key.name}"></strong></td>
+                    <td th:text="${entry.key.hackathon.title}"></td>
+                    <td>
+                        <div th:each="s : ${entry.value}" style="font-size:0.82rem;">
+                            <span th:text="${s.criterion.name}"></span>: <strong th:text="${s.score + '/' + s.criterion.maxScore}"></strong>
+                        </div>
+                    </td>
+                    <td><strong th:text="${myWeightedTotal.get(entry.key.id)}"></strong></td>
+                    <td>
+                        <span th:if="${allJuryAvg.containsKey(entry.key.id)}" th:text="${allJuryAvg.get(entry.key.id)}"></span>
+                        <span th:if="${!allJuryAvg.containsKey(entry.key.id)}" style="color:var(--muted);">Скрыто до закрытия окна</span>
+                    </td>
+                </tr>
+                </tbody>
+            </table>
+        </div>
+    </div>
+</main>
+</body>
+</html>
