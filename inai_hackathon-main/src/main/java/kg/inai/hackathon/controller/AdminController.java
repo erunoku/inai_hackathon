@@ -7,6 +7,7 @@ import kg.inai.hackathon.entity.enums.*;
 import kg.inai.hackathon.repository.*;
 import kg.inai.hackathon.security.CustomUserDetailsService;
 import kg.inai.hackathon.service.*;
+import kg.inai.hackathon.util.CsvExportHelper;
 import kg.inai.hackathon.util.TimeUtils;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
@@ -98,6 +99,18 @@ public class AdminController {
         CustomUserDetailsService.CustomUserPrincipal p =
                 (CustomUserDetailsService.CustomUserPrincipal) auth.getPrincipal();
         return userRepository.findById(p.getUser().getId()).orElse(p.getUser());
+    }
+
+    /** Поисковая строка без лишних пробелов; null, если пусто. */
+    private static String normalizeSearch(String value) {
+        if (value == null) return null;
+        String trimmed = value.trim();
+        return trimmed.isEmpty() ? null : trimmed;
+    }
+
+    /** Null-безопасная проверка вхождения; needleLower уже в нижнем регистре. */
+    private static boolean containsIgnoreCase(String haystack, String needleLower) {
+        return haystack != null && haystack.toLowerCase().contains(needleLower);
     }
 
     // А-1. Дашборд администратора
@@ -390,11 +403,13 @@ public class AdminController {
                         @RequestParam(required = false) Boolean blocked,
                         @RequestParam(defaultValue = "0") int page,
                         Model model) {
+        String query = normalizeSearch(q);
+        String queryLower = query != null ? query.toLowerCase() : null;
         List<User> all = userRepository.findAll().stream()
-                .filter(u -> q == null || q.isBlank()
-                        || u.getFullName().toLowerCase().contains(q.toLowerCase())
-                        || u.getEmail().toLowerCase().contains(q.toLowerCase())
-                        || u.getPhone().contains(q))
+                .filter(u -> queryLower == null
+                        || containsIgnoreCase(u.getFullName(), queryLower)
+                        || containsIgnoreCase(u.getEmail(), queryLower)
+                        || (u.getPhone() != null && u.getPhone().contains(query)))
                 .filter(u -> role == null || u.getRoles().stream().anyMatch(r -> r.getRole() == role))
                 .filter(u -> eduType == null || u.getEducationType() == eduType)
                 .filter(u -> blocked == null || u.isBlocked() == blocked)
@@ -413,7 +428,7 @@ public class AdminController {
 
         model.addAttribute("users", slice);
         model.addAttribute("userTeamsMap", userTeamsMap);
-        model.addAttribute("q", q);
+        model.addAttribute("q", query);
         model.addAttribute("role", role);
         model.addAttribute("eduType", eduType);
         model.addAttribute("blocked", blocked);
@@ -427,18 +442,15 @@ public class AdminController {
 
     @GetMapping("/users/export")
     public void exportUsers(HttpServletResponse response) throws IOException {
-        response.setContentType("text/csv; charset=UTF-8");
-        response.setHeader("Content-Disposition", "attachment; filename=users.csv");
-        response.getOutputStream().write(new byte[]{(byte) 0xEF, (byte) 0xBB, (byte) 0xBF});
-        PrintWriter w = new PrintWriter(response.getOutputStream(), true, StandardCharsets.UTF_8);
-        w.println("ID;ФИО;Email;Телефон;УЗ;Статус;Дата регистрации");
+        StringBuilder csv = new StringBuilder();
+        csv.append(CsvExportHelper.row("ID", "ФИО", "Email", "Телефон", "УЗ", "Статус", "Дата регистрации"));
         for (User u : userRepository.findAll()) {
-            w.printf("%d;%s;%s;%s;%s;%s;%s%n",
+            csv.append(CsvExportHelper.row(
                     u.getId(), u.getFullName(), u.getEmail(), u.getPhone(),
                     u.getEducationSummary(), u.isBlocked() ? "Заблокирован" : "Активен",
-                    TimeUtils.formatBishkek(u.getCreatedAt()));
+                    TimeUtils.formatBishkek(u.getCreatedAt())));
         }
-        w.flush();
+        CsvExportHelper.writeCsvResponse(response, "users.csv", csv.toString());
     }
 
     // А-5. Карточка участника
@@ -552,7 +564,9 @@ public class AdminController {
                         @RequestParam(required = false) String search,
                         @RequestParam(defaultValue = "0") int page,
                         Model model) {
-        String query = (search != null && !search.isBlank()) ? search : q;
+        String searchNorm = normalizeSearch(search);
+        String query = searchNorm != null ? searchNorm : normalizeSearch(q);
+        String queryLower = query != null ? query.toLowerCase() : null;
         List<Hackathon> hackathons = hackathonService.getAllForAdmin();
         Hackathon selected = hackathonId != null
                 ? hackathons.stream().filter(h -> h.getId().equals(hackathonId)).findFirst().orElse(null)
@@ -561,7 +575,7 @@ public class AdminController {
         List<Team> teams = selected != null
                 ? teamRepository.findByHackathonIdOrderByCreatedAtDesc(selected.getId()).stream()
                 .filter(t -> status == null || t.getStatus() == status)
-                .filter(t -> query == null || query.isBlank() || t.getName().toLowerCase().contains(query.toLowerCase()))
+                .filter(t -> queryLower == null || containsIgnoreCase(t.getName(), queryLower))
                 .toList()
                 : List.of();
 
@@ -655,17 +669,14 @@ public class AdminController {
 
     @GetMapping("/teams/export")
     public void exportTeams(@RequestParam Long hackathonId, HttpServletResponse response) throws IOException {
-        response.setContentType("text/csv; charset=UTF-8");
-        response.setHeader("Content-Disposition", "attachment; filename=teams.csv");
-        response.getOutputStream().write(new byte[]{(byte) 0xEF, (byte) 0xBB, (byte) 0xBF});
-        PrintWriter w = new PrintWriter(response.getOutputStream(), true, StandardCharsets.UTF_8);
-        w.println("ID;Название;Код;Тимлид;Участников;Статус;Дата создания");
+        StringBuilder csv = new StringBuilder();
+        csv.append(CsvExportHelper.row("ID", "Название", "Код", "Тимлид", "Участников", "Статус", "Дата создания"));
         for (Team t : teamRepository.findByHackathonIdOrderByCreatedAtDesc(hackathonId)) {
-            w.printf("%d;%s;%s;%s;%d;%s;%s%n",
+            csv.append(CsvExportHelper.row(
                     t.getId(), t.getName(), t.getJoinCode(), t.getTeamlead().getFullName(),
-                    t.getMembers().size(), t.getStatus().getLabel(), TimeUtils.formatBishkek(t.getCreatedAt()));
+                    t.getMembers().size(), t.getStatus().getLabel(), TimeUtils.formatBishkek(t.getCreatedAt())));
         }
-        w.flush();
+        CsvExportHelper.writeCsvResponse(response, "teams.csv", csv.toString());
     }
 
     // А-7. Менторы
@@ -994,31 +1005,27 @@ public class AdminController {
     public void exportResults(@RequestParam Long hackathonId, HttpServletResponse response) throws IOException {
         Hackathon h = hackathonService.getById(hackathonId);
         List<TeamScoreResult> results = scoringService.calculateResults(hackathonId);
-        response.setContentType("text/csv; charset=UTF-8");
-        response.setHeader("Content-Disposition", "attachment; filename=results_hackathon_" + hackathonId + ".csv");
-        response.getOutputStream().write(new byte[]{(byte) 0xEF, (byte) 0xBB, (byte) 0xBF});
-        PrintWriter w = new PrintWriter(response.getOutputStream(), true, StandardCharsets.UTF_8);
-        StringBuilder header = new StringBuilder("Место;Команда;УЗ;Призовое место");
+        List<Object> header = new ArrayList<>(List.of("Место", "Команда", "УЗ", "Призовое место"));
         for (Criterion c : h.getCriteria()) {
-            header.append(";").append(c.getName()).append(" (ср.)");
+            header.add(c.getName() + " (ср.)");
         }
-        header.append(";Итог");
-        w.println(header);
+        header.add("Итог");
 
+        StringBuilder csv = new StringBuilder();
+        csv.append(CsvExportHelper.row(header.toArray()));
         for (TeamScoreResult r : results) {
-            StringBuilder line = new StringBuilder();
-            line.append(r.getRank()).append(";")
-                    .append(r.getTeam().getName()).append(";")
-                    .append(r.getTeam().getTeamlead().getInstitution()).append(";")
-                    .append(r.getTeam().getPrizePlace() != null ? r.getTeam().getPrizePlace() : "");
+            List<Object> line = new ArrayList<>();
+            line.add(r.getRank());
+            line.add(r.getTeam().getName());
+            line.add(r.getTeam().getTeamlead().getInstitution());
+            line.add(r.getTeam().getPrizePlace());
             for (Criterion c : h.getCriteria()) {
-                BigDecimal avg = r.getCriterionAvgMap().getOrDefault(c.getId(), BigDecimal.ZERO);
-                line.append(";").append(avg);
+                line.add(r.getCriterionAvgMap().getOrDefault(c.getId(), BigDecimal.ZERO));
             }
-            line.append(";").append(r.getTotalScore());
-            w.println(line);
+            line.add(r.getTotalScore());
+            csv.append(CsvExportHelper.row(line.toArray()));
         }
-        w.flush();
+        CsvExportHelper.writeCsvResponse(response, "results_hackathon_" + hackathonId + ".csv", csv.toString());
     }
 
     @GetMapping("/results/export-excel")
@@ -1090,18 +1097,24 @@ public class AdminController {
                         @RequestParam(required = false) String dateTo,
                         @RequestParam(defaultValue = "0") int page,
                         Model model) {
+        String actorQ = normalizeSearch(actor);
+        String actionQ = normalizeSearch(action);
+        String entityQ = normalizeSearch(entity);
+        String actorLower = actorQ != null ? actorQ.toLowerCase() : null;
+        String actionLower = actionQ != null ? actionQ.toLowerCase() : null;
+
         Page<AuditLog> logsPage = auditLogRepository.findAllByOrderByCreatedAtDesc(PageRequest.of(page, 25));
         List<AuditLog> filtered = logsPage.getContent().stream()
-                .filter(l -> actor == null || actor.isBlank() || (l.getActorName() != null && l.getActorName().toLowerCase().contains(actor.toLowerCase())))
-                .filter(l -> action == null || action.isBlank() || l.getAction().toLowerCase().contains(action.toLowerCase()))
-                .filter(l -> entity == null || entity.isBlank() || (l.getEntity() != null && l.getEntity().equalsIgnoreCase(entity)))
+                .filter(l -> actorLower == null || containsIgnoreCase(l.getActorName(), actorLower))
+                .filter(l -> actionLower == null || containsIgnoreCase(l.getAction(), actionLower))
+                .filter(l -> entityQ == null || (l.getEntity() != null && l.getEntity().equalsIgnoreCase(entityQ)))
                 .toList();
         model.addAttribute("logs", filtered);
         model.addAttribute("currentPage", page);
         model.addAttribute("totalPages", Math.max(1, logsPage.getTotalPages()));
-        model.addAttribute("filterActor", actor);
-        model.addAttribute("filterAction", action);
-        model.addAttribute("filterEntity", entity);
+        model.addAttribute("filterActor", actorQ);
+        model.addAttribute("filterAction", actionQ);
+        model.addAttribute("filterEntity", entityQ);
         model.addAttribute("filterDateFrom", dateFrom);
         model.addAttribute("filterDateTo", dateTo);
         return "admin/audit";
@@ -1109,21 +1122,15 @@ public class AdminController {
 
     @GetMapping("/audit/export")
     public void exportAudit(HttpServletResponse response) throws IOException {
-        response.setContentType("text/csv; charset=UTF-8");
-        response.setHeader("Content-Disposition", "attachment; filename=audit_log.csv");
-        response.getOutputStream().write(new byte[]{(byte) 0xEF, (byte) 0xBB, (byte) 0xBF});
-        PrintWriter w = new PrintWriter(response.getOutputStream(), true, StandardCharsets.UTF_8);
-        w.println("Время;Кто;Роль;Действие;Объект;ID;Было;Стало;IP");
+        StringBuilder csv = new StringBuilder();
+        csv.append(CsvExportHelper.row("Время", "Кто", "Роль", "Действие", "Объект", "ID", "Было", "Стало", "IP"));
         for (AuditLog l : auditLogRepository.findAllByOrderByCreatedAtDesc(PageRequest.of(0, 500)).getContent()) {
-            w.printf("%s;%s;%s;%s;%s;%s;%s;%s;%s%n",
+            csv.append(CsvExportHelper.row(
                     TimeUtils.formatBishkek(l.getCreatedAt()),
                     l.getActorName(), l.getActorRole(), l.getAction(), l.getEntity(),
-                    l.getEntityId() != null ? l.getEntityId() : "",
-                    l.getOldValue() != null ? l.getOldValue().replace(";", ",") : "",
-                    l.getNewValue() != null ? l.getNewValue().replace(";", ",") : "",
-                    l.getIpAddress());
+                    l.getEntityId(), l.getOldValue(), l.getNewValue(), l.getIpAddress()));
         }
-        w.flush();
+        CsvExportHelper.writeCsvResponse(response, "audit_log.csv", csv.toString());
     }
 
     // А-12. Обращения в поддержку
