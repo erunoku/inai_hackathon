@@ -14,6 +14,8 @@ import kg.inai.hackathon.security.TwoFactorService;
 import kg.inai.hackathon.service.PlatformSettingService;
 import kg.inai.hackathon.service.RateLimiterService;
 import kg.inai.hackathon.service.UserService;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.security.core.Authentication;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
@@ -27,6 +29,8 @@ import java.util.stream.Collectors;
 
 @Controller
 public class AuthController {
+
+    private static final Logger log = LoggerFactory.getLogger(AuthController.class);
 
     private final UserService userService;
     private final UserRepository userRepository;
@@ -105,10 +109,15 @@ public class AuthController {
             return "redirect:/login";
         }
         if (twoFactorService.verifyCode(session, code)) {
+            log.info("Проверка 2FA пройдена, userId={}", p.getUser().getId());
             User user = userRepository.findById(p.getUser().getId()).orElse(p.getUser());
             return "redirect:" + AuthHandlers.resolveDefaultTargetUrl(user);
         }
-        ra.addFlashAttribute("error", "Неверный или просроченный код подтверждения");
+        log.warn("Ошибка проверки 2FA, userId={}", p.getUser().getId());
+        String message = session.getAttribute(TwoFactorService.SESSION_2FA_CODE) == null
+                ? "Код больше не действует. Нажмите «Отправить код повторно»."
+                : "Неверный код подтверждения. Попробуйте ещё раз.";
+        ra.addFlashAttribute("error", message);
         return "redirect:/2fa";
     }
 
@@ -128,20 +137,21 @@ public class AuthController {
 
     @PostMapping("/forgot-password")
     public String forgotPassword(@RequestParam String email, HttpServletRequest request, Model model) {
+        log.info("Получен запрос на восстановление пароля");
         String forwarded = request.getHeader("X-Forwarded-For");
         String clientIp = (forwarded != null && !forwarded.isBlank())
-                ? forwarded.split(",")[0].trim()
+                ? forwarded.split(",", 2)[0].trim()
                 : request.getRemoteAddr();
+        if (clientIp == null || clientIp.isBlank()) {
+            clientIp = request.getRemoteAddr();
+        }
         if (!rateLimiterService.tryAcquire("forgot:" + clientIp, 5, Duration.ofMinutes(15))) {
+            log.warn("Превышен лимит запросов на восстановление пароля");
             model.addAttribute("error", "Слишком много запросов на восстановление пароля. Попробуйте через 15 минут.");
             return "auth/forgot_password";
         }
-        String token = userService.createResetToken(email);
-        // Same response regardless of whether email exists (TZ 6.4), plus prototype link hint in dev logs
+        userService.createResetToken(email);
         model.addAttribute("info", "Если указанный e-mail зарегистрирован, на него отправлена одноразовая ссылка для восстановления пароля (действует 30 минут).");
-        if (token != null) {
-            model.addAttribute("demoResetLink", "/reset-password?token=" + token);
-        }
         return "auth/forgot_password";
     }
 
