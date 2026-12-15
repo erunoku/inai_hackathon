@@ -13,16 +13,26 @@
                 <h1 style="margin:0.4rem 0;" th:text="${team.name}">Команда</h1>
                 <p style="margin:0;">
                     Статус заявки: <span class="badge badge-warning" th:text="${team.status.label}"></span>
+                    <span th:if="${team.mentorBlock != null and !team.mentorBlock.isBlank()}"
+                          class="badge badge-info" th:text="${team.mentorBlock}"></span>
                     <span th:if="${team.prizePlace != null}" class="badge badge-success" th:text="${team.prizePlace}"></span>
                 </p>
+                <p th:if="${!mentorAssignments.isEmpty()}" style="margin:0.45rem 0 0;font-size:0.88rem;color:var(--muted);">
+                    Закреплённый ментор:
+                    <strong style="color:#fff;" th:each="ma,iter : ${mentorAssignments}"
+                            th:text="${ma.mentor.fullName + (!iter.last ? ', ' : '')}"></strong>
+                </p>
             </div>
-            <div style="text-align:right;">
-                <div style="font-size:0.85rem;color:var(--muted);">Код команды</div>
-                <div style="display:flex;gap:0.5rem;align-items:center;">
-                    <code id="joinCode" style="font-size:1.3rem;font-weight:800;letter-spacing:2px;" th:text="${team.joinCode}"></code>
-                    <button type="button" class="btn btn-sm btn-outline"
-                            onclick="navigator.clipboard.writeText(document.getElementById('joinCode').innerText)">Копировать</button>
+            <div style="text-align:right;display:flex;flex-direction:column;align-items:flex-end;gap:0.6rem;">
+                <div>
+                    <div style="font-size:0.85rem;color:var(--muted);">Код команды</div>
+                    <div style="display:flex;gap:0.5rem;align-items:center;">
+                        <code id="joinCode" style="font-size:1.3rem;font-weight:800;letter-spacing:2px;" th:text="${team.joinCode}"></code>
+                        <button type="button" class="btn btn-sm btn-outline"
+                                onclick="navigator.clipboard.writeText(document.getElementById('joinCode').innerText)">Копировать</button>
+                    </div>
                 </div>
+                <a th:href="@{/chat(tab='mentor',teamId=${team.id})}" class="btn btn-sm btn-outline">💬 Чат с ментором</a>
             </div>
         </div>
     </div>
@@ -86,26 +96,6 @@
                 <button th:if="${canSubmit}" type="submit" class="btn btn-primary" style="width:100%;">Отправить</button>
             </form>
         </div>
-    </div>
-
-    <div class="card">
-        <h2 class="card-title">Обратная связь с ментором</h2>
-        <p th:if="${!mentorAssignments.isEmpty()}" style="font-size:0.9rem;color:var(--muted);">
-            Закреплённый ментор:
-            <span th:each="ma, iter : ${mentorAssignments}" th:text="${ma.mentor.fullName + (!iter.last ? ', ' : '')}"></span>
-        </p>
-
-        <div th:each="c : ${comments}" style="padding:0.6rem;border-bottom:1px solid var(--border);">
-            <strong th:text="${c.author.fullName}"></strong>
-            <span style="font-size:0.8rem;color:var(--muted);" th:text="${timeUtils.formatBishkek(c.createdAt)}"></span>
-            <div th:text="${c.body}"></div>
-        </div>
-
-        <form th:if="${!team.hackathon.resultsPublished}" method="post"
-              th:action="@{/teams/{id}/comment(id=${team.id})}" style="margin-top:1rem;display:flex;gap:0.5rem;">
-            <input type="text" name="body" class="form-control" placeholder="Написать ответ ментору..." required>
-            <button type="submit" class="btn btn-primary">Отправить</button>
-        </form>
     </div>
 </main>
 <div th:replace="~{fragments/layout :: floatingSupport}"></div>

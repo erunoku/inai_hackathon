@@ -17,6 +17,7 @@
                 <table>
                     <thead>
                     <tr>
+                        <th>Баннер</th>
                         <th>Название</th>
                         <th>Статус</th>
                         <th>Сроки подачи</th>
@@ -26,12 +27,18 @@
                     </thead>
                     <tbody>
                     <tr th:each="h : ${hackathons}">
+                        <td>
+                            <img th:if="${h.bannerUrl != null and !h.bannerUrl.isBlank()}"
+                                 th:src="${h.bannerUrl}" class="admin-banner-thumb" alt="Баннер">
+                            <span th:if="${h.bannerUrl == null or h.bannerUrl.isBlank()}"
+                                  class="badge badge-muted">Стандартный</span>
+                        </td>
                         <td><strong th:text="${h.title}"></strong></td>
                         <td><span class="badge badge-info" th:text="${h.status.label}"></span></td>
                         <td th:text="${timeUtils.formatBishkek(h.regStart) + ' — ' + timeUtils.formatBishkek(h.submitDeadline)}"></td>
                         <td th:text="${teamCounts.get(h.id) + ' / ' + memberCounts.get(h.id)}"></td>
                         <td style="display:flex;flex-wrap:wrap;gap:0.35rem;align-items:center;">
-                            <a th:href="@{/admin/hackathons/{id}/edit(id=${h.id})}" class="btn btn-sm btn-outline">Открыть</a>
+                            <a th:href="@{/admin/hackathons/{id}/edit(id=${h.id})}" class="btn btn-sm btn-primary">✏️ Редактировать / баннер</a>
                             <form th:if="${h.status.name() == 'DRAFT'}" method="post" th:action="@{/admin/hackathons/{id}/publish(id=${h.id})}">
                                 <button type="submit" class="btn btn-sm btn-success">Опубликовать</button>
                             </form>

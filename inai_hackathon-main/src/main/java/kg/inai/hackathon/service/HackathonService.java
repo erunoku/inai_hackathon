@@ -24,6 +24,7 @@ import java.time.temporal.ChronoUnit;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 
 @Service
 public class HackathonService {
@@ -97,15 +98,17 @@ public class HackathonService {
     @Transactional
     public Hackathon saveHackathon(User admin, Hackathon form, List<String> critNames, List<String> critDescs,
                                    List<Short> critWeights, List<Short> critMaxScores, boolean publishNow) {
-        validateTimeline(form);
-
         boolean isNew = (form.getId() == null);
         Hackathon target;
         if (isNew) {
+            validateTimeline(form);
             target = new Hackathon();
             target.setStatus(HackathonStatus.DRAFT);
         } else {
             target = getById(form.getId());
+            if (timelineChanged(target, form)) {
+                validateTimeline(form);
+            }
         }
 
         String oldStatus = target.getStatus().name();
@@ -113,6 +116,11 @@ public class HackathonService {
         target.setShortDescription(form.getShortDescription().trim());
         target.setTaskText(form.getTaskText());
         target.setBannerUrl(form.getBannerUrl());
+        target.setBannerBadge(trimToNull(form.getBannerBadge()));
+        target.setBannerLocation(trimToNull(form.getBannerLocation()));
+        target.setBannerTheme(trimToNull(form.getBannerTheme()));
+        target.setBannerAudience(trimToNull(form.getBannerAudience()));
+        target.setBannerOrganizer(trimToNull(form.getBannerOrganizer()));
         target.setRegStart(form.getRegStart());
         target.setRegDeadline(form.getRegDeadline());
         target.setSubmitDeadline(form.getSubmitDeadline());
@@ -227,6 +235,21 @@ public class HackathonService {
         auditService.log(admin, "HACKATHON_DELETE", "hackathon", id, title, null);
     }
 
+    private boolean timelineChanged(Hackathon a, Hackathon b) {
+        return !sameMinute(a.getRegStart(), b.getRegStart())
+                || !sameMinute(a.getRegDeadline(), b.getRegDeadline())
+                || !sameMinute(a.getSubmitDeadline(), b.getSubmitDeadline())
+                || !sameMinute(a.getMentorDeadline(), b.getMentorDeadline())
+                || !sameMinute(a.getJuryStart(), b.getJuryStart())
+                || !sameMinute(a.getJuryDeadline(), b.getJuryDeadline())
+                || !sameMinute(a.getResultsDate(), b.getResultsDate());
+    }
+
+    private boolean sameMinute(Instant a, Instant b) {
+        if (a == null || b == null) return Objects.equals(a, b);
+        return a.truncatedTo(ChronoUnit.MINUTES).equals(b.truncatedTo(ChronoUnit.MINUTES));
+    }
+
     private void validateTimeline(Hackathon h) {
         if (h.getRegStart() == null || h.getRegDeadline() == null || h.getSubmitDeadline() == null
                 || h.getMentorDeadline() == null || h.getJuryStart() == null || h.getJuryDeadline() == null
@@ -332,5 +355,9 @@ public class HackathonService {
                         "У вас осталось непроверенных команд: " + entry.getValue() + ". Завершите проверку до закрытия этапа отсева.");
             }
         }
+    }
+
+    private String trimToNull(String val) {
+        return (val == null || val.isBlank()) ? null : val.trim();
     }
 }

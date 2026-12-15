@@ -3,6 +3,7 @@ package kg.inai.hackathon.config;
 import kg.inai.hackathon.entity.*;
 import kg.inai.hackathon.entity.enums.*;
 import kg.inai.hackathon.repository.*;
+import kg.inai.hackathon.service.ChatService;
 import kg.inai.hackathon.service.HackathonService;
 import org.springframework.boot.CommandLineRunner;
 import org.springframework.security.crypto.password.PasswordEncoder;
@@ -24,6 +25,7 @@ public class DataInitializer implements CommandLineRunner {
     private final SubmissionRepository submissionRepository;
     private final MentorAssignmentRepository mentorAssignmentRepository;
     private final MentorDecisionRepository mentorDecisionRepository;
+    private final ChatMessageRepository chatMessageRepository;
     private final PasswordEncoder passwordEncoder;
 
     public DataInitializer(UserRepository userRepository,
@@ -35,6 +37,7 @@ public class DataInitializer implements CommandLineRunner {
                            SubmissionRepository submissionRepository,
                            MentorAssignmentRepository mentorAssignmentRepository,
                            MentorDecisionRepository mentorDecisionRepository,
+                           ChatMessageRepository chatMessageRepository,
                            PasswordEncoder passwordEncoder) {
         this.userRepository = userRepository;
         this.userRoleRepository = userRoleRepository;
@@ -45,23 +48,17 @@ public class DataInitializer implements CommandLineRunner {
         this.submissionRepository = submissionRepository;
         this.mentorAssignmentRepository = mentorAssignmentRepository;
         this.mentorDecisionRepository = mentorDecisionRepository;
+        this.chatMessageRepository = chatMessageRepository;
         this.passwordEncoder = passwordEncoder;
     }
 
     @Override
     @Transactional
     public void run(String... args) {
-        if (userRepository.count() > 0) return;
-
-        User admin = createUser("Айбек Администраторов", "admin@hackaton.kg", "Admin123",
-                EducationType.UNIVERSITY, "INAI.KG", "+996700000001");
-        grant(admin, Role.USER, null, admin);
-        grant(admin, Role.ADMIN, null, admin);
-
-        User adminInai = createUser("Администратор ИНАИ", "admin@inai.kg", "admin123",
-                EducationType.UNIVERSITY, "INAI.KG", "+996700000099");
-        grant(adminInai, Role.USER, null, admin);
-        grant(adminInai, Role.ADMIN, null, admin);
+        boolean alreadySeeded = userRepository.count() > 0;
+        User admin = ensureAdminAccounts();
+        ensureWelcomeChatMessage(admin);
+        if (alreadySeeded) return;
 
         User mentor1 = createUser("Бектур Менторов", "mentor1@hackaton.kg", "Mentor123",
                 EducationType.UNIVERSITY, "INAI.KG", "+996700000002");
@@ -144,6 +141,77 @@ public class DataInitializer implements CommandLineRunner {
 
         // Team 4: DRAFT (not submitted yet)
         createTeam(h, "GreenTech", "GRNT04", lead4, TeamStatus.DRAFT);
+    }
+
+    /**
+     * Идемпотентно создаёт приветственное сообщение в общем чате приложения.
+     */
+    private void ensureWelcomeChatMessage(User admin) {
+        if (chatMessageRepository.countByChannel(ChatService.CHANNEL_GENERAL) > 0) {
+            return;
+        }
+        ChatMessage msg = new ChatMessage();
+        msg.setChannel(ChatService.CHANNEL_GENERAL);
+        msg.setAuthor(admin);
+        msg.setBody("Добро пожаловать в общий чат платформы FIN-FUTURE 2026! Здесь можно знакомиться с участниками и обсуждать общие вопросы хакатона. По вопросам проекта пишите своему наставнику во вкладке «Менторы», а по организационным вопросам — во вкладке «Администрация».");
+        msg.setCreatedAt(Instant.now());
+        chatMessageRepository.save(msg);
+    }
+
+    /**
+     * Идемпотентно создаёт и при необходимости разблокирует/восстанавливает админ-аккаунты.
+     */
+    private User ensureAdminAccounts() {
+        User admin = ensureAdminAccount("Айбек Администраторов", "admin@hackaton.kg", "Admin123", "+996700000001", null);
+        ensureAdminAccount("Айбек Администраторов", "admin@hackathon.kg", "Admin123", "+996700000098", admin);
+        ensureAdminAccount("Администратор ИНАИ", "admin@inai.kg", "admin123", "+996700000099", admin);
+        return admin;
+    }
+
+    private User ensureAdminAccount(String fullName, String email, String rawPass, String phone, User granter) {
+        User u = userRepository.findByEmailIgnoreCase(email).orElse(null);
+        if (u == null) {
+            u = createUser(fullName, email, rawPass, EducationType.UNIVERSITY, "INAI.KG", phone);
+        } else {
+            boolean changed = false;
+            if (u.isBlocked()) {
+                u.setBlocked(false);
+                changed = true;
+            }
+            if (u.getFailedAttempts() != 0) {
+                u.setFailedAttempts(0);
+                changed = true;
+            }
+            if (u.getLockedUntil() != null) {
+                u.setLockedUntil(null);
+                changed = true;
+            }
+            if (!passwordEncoder.matches(rawPass, u.getPasswordHash())) {
+                u.setPasswordHash(passwordEncoder.encode(rawPass));
+                changed = true;
+            }
+            if (changed) {
+                u = userRepository.save(u);
+            }
+        }
+        User effectiveGranter = granter != null ? granter : u;
+        grantRoleIfMissing(u, Role.USER, effectiveGranter);
+        grantRoleIfMissing(u, Role.ADMIN, effectiveGranter);
+        return u;
+    }
+
+    private void grantRoleIfMissing(User user, Role role, User granter) {
+        boolean hasRole = user.getRoles().stream()
+                .anyMatch(r -> r.getRole() == role && r.getHackathon() == null);
+        if (!hasRole) {
+            UserRole ur = new UserRole();
+            ur.setUser(user);
+            ur.setRole(role);
+            ur.setHackathon(null);
+            ur.setGrantedBy(granter.getId());
+            ur.setGrantedAt(Instant.now());
+            user.getRoles().add(userRoleRepository.save(ur));
+        }
     }
 
     private User createUser(String name, String email, String rawPass, EducationType eduType, String inst, String phone) {

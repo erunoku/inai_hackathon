@@ -11,7 +11,7 @@
         <div class="hero-inner">
             <div>
                 <div class="hero-eyebrow">
-                    <span>FIN-FUTURE 2026</span>
+                    <span th:text="${featuredHackathon.displayBannerBadge}">FIN-FUTURE 2026</span>
                     <span>·</span>
                     <span th:text="${featuredHackathon.status.label}">Статус</span>
                 </div>
@@ -29,7 +29,7 @@
                     </div>
                     <div class="hero-meta-item">
                         <span class="hero-meta-label">Место</span>
-                        <span class="hero-meta-value">INAI.KG · Бишкек</span>
+                        <span class="hero-meta-value" th:text="${featuredHackathon.displayBannerLocation}">INAI.KG · Бишкек</span>
                     </div>
                 </div>
 
@@ -39,23 +39,33 @@
                     <a sec:authorize="isAuthenticated()" th:href="@{/hackathons/{id}(id=${featuredHackathon.id})}"
                        class="btn btn-primary">Подробнее о хакатоне</a>
                     <a th:href="@{/leaderboard}" class="btn btn-outline">Лидерборд</a>
+                    <a sec:authorize="hasRole('ADMIN')"
+                       th:href="@{/admin/hackathons/{id}/edit(id=${featuredHackathon.id})}"
+                       class="btn btn-warning">✏️ Редактировать баннер</a>
+                    <a sec:authorize="hasRole('ADMIN')"
+                       th:href="@{/admin/hackathons/new}"
+                       class="btn btn-outline">+ Новый хакатон</a>
                 </div>
             </div>
 
             <aside class="hero-visual" aria-label="Ключевая информация о хакатоне">
+                <img th:if="${featuredHackathon.bannerUrl != null and !featuredHackathon.bannerUrl.isBlank()}"
+                     th:src="${featuredHackathon.bannerUrl}"
+                     class="hero-banner-img"
+                     th:alt="${featuredHackathon.title}">
                 <div class="hero-visual-title">AI &amp; FinTech · Ключевые параметры</div>
                 <div class="hero-stat-list">
                     <div class="hero-stat">
                         <span>Тема</span>
-                        <strong>ИИ в финансах</strong>
+                        <strong th:text="${featuredHackathon.displayBannerTheme}">ИИ в финансах</strong>
                     </div>
                     <div class="hero-stat">
                         <span>Участники</span>
-                        <strong>8–11 кл. и 1–2 к.</strong>
+                        <strong th:text="${featuredHackathon.displayBannerAudience}">8–11 кл. и 1–2 к.</strong>
                     </div>
                     <div class="hero-stat">
                         <span>Организатор</span>
-                        <strong>INAI.KG</strong>
+                        <strong th:text="${featuredHackathon.displayBannerOrganizer}">INAI.KG</strong>
                     </div>
                     <div class="hero-stat">
                         <span>Оценка</span>
@@ -73,6 +83,7 @@
         <div class="hero-actions">
             <a th:href="@{/about}" class="btn btn-outline">О платформе</a>
             <a th:href="@{/leaderboard}" class="btn btn-primary">Лидерборд</a>
+            <a sec:authorize="hasRole('ADMIN')" th:href="@{/admin/hackathons/new}" class="btn btn-warning">+ Создать хакатон</a>
         </div>
     </section>
 
@@ -80,6 +91,8 @@
         <h2 style="margin-bottom:1rem;">Активные хакатоны</h2>
         <div class="grid grid-2">
             <div class="card card-interactive" th:each="h : ${activeHackathons}">
+                <img th:if="${h.bannerUrl != null and !h.bannerUrl.isBlank()}"
+                     th:src="${h.bannerUrl}" class="hackathon-card-banner" th:alt="${h.title}">
                 <span class="badge badge-info" th:text="${h.status.label}">Статус</span>
                 <h3 class="card-title" th:text="${h.title}" style="margin-top:0.65rem;"></h3>
                 <p th:text="${h.shortDescription}" style="color:var(--muted);"></p>

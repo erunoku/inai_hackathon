@@ -6,15 +6,20 @@
 <main class="container">
     <div th:replace="~{fragments/layout :: alerts}"></div>
 
-    <div style="margin-bottom:1rem;">
+    <div style="margin-bottom:1rem;display:flex;justify-content:space-between;align-items:center;gap:0.75rem;flex-wrap:wrap;">
         <a th:href="@{/mentor/room}" class="btn btn-sm btn-outline">&larr; Назад в комнату</a>
+        <a th:href="@{/chat(tab='mentor',teamId=${team.id})}" class="btn btn-sm btn-primary">💬 Открыть чат с командой</a>
     </div>
 
     <div class="grid grid-2">
         <div>
             <div class="card">
                 <h1 class="card-title" th:text="${team.name}">Команда</h1>
-                <p>Статус: <span class="badge badge-info" th:text="${team.status.label}"></span></p>
+                <p>
+                    Статус: <span class="badge badge-info" th:text="${team.status.label}"></span>
+                    <span th:if="${team.mentorBlock != null and !team.mentorBlock.isBlank()}"
+                          class="badge badge-success" style="margin-left:0.35rem;" th:text="${team.mentorBlock}"></span>
+                </p>
                 <p>Тимлид: <strong th:text="${team.teamlead.fullName}"></strong>
                     (<span th:text="${team.teamlead.phone}"></span>
                     <span th:if="${team.teamlead.telegram != null}" th:text="${', ' + team.teamlead.telegram}"></span>)
@@ -78,6 +83,9 @@
                 <div th:if="${mentorDeadlinePassed}" class="alert alert-danger">
                     Дедлайн работы менторов прошёл. Кнопки решений заблокированы.
                 </div>
+                <div th:if="${team.status.name() == 'DRAFT'}" class="alert alert-info">
+                    Команда ещё готовит проект (Черновик). Вы уже можете общаться с ней в чате, а принять решение по отсеву — после отправки ссылок.
+                </div>
                 <form method="post" th:action="@{/mentor/teams/{id}/decision(id=${team.id})}">
                     <div class="form-group">
                         <label>Чек-лист проверки:</label>
@@ -94,11 +102,11 @@
                     </div>
                     <div style="display:flex;flex-wrap:wrap;gap:0.5rem;">
                         <button type="submit" name="decision" value="PASS" class="btn btn-success"
-                                th:disabled="${mentorDeadlinePassed}">Пропустить к жюри</button>
+                                th:disabled="${mentorDeadlinePassed or team.status.name() == 'DRAFT'}">Пропустить к жюри</button>
                         <button type="submit" name="decision" value="REWORK" class="btn btn-warning"
-                                th:disabled="${mentorDeadlinePassed or submitDeadlinePassed}">Вернуть на доработку</button>
+                                th:disabled="${mentorDeadlinePassed or submitDeadlinePassed or team.status.name() == 'DRAFT'}">Вернуть на доработку</button>
                         <button type="submit" name="decision" value="REJECT" class="btn btn-danger"
-                                th:disabled="${mentorDeadlinePassed}">Отклонить</button>
+                                th:disabled="${mentorDeadlinePassed or team.status.name() == 'DRAFT'}">Отклонить</button>
                     </div>
                 </form>
 
@@ -111,20 +119,6 @@
                         <div th:if="${d.comment != null and !d.comment.isBlank()}" th:text="${d.comment}"></div>
                     </div>
                 </div>
-            </div>
-
-            <div class="card">
-                <h2 class="card-title">Лента обратной связи с командой</h2>
-                <div th:each="c : ${comments}" style="padding:0.5rem 0;border-bottom:1px solid var(--border);font-size:0.9rem;">
-                    <strong th:text="${c.author.fullName}"></strong>
-                    <span style="font-size:0.78rem;color:var(--muted);" th:text="${timeUtils.formatBishkek(c.createdAt)}"></span>
-                    <div th:text="${c.body}"></div>
-                </div>
-                <form th:if="${!team.hackathon.resultsPublished}" method="post"
-                      th:action="@{/mentor/teams/{id}/comment(id=${team.id})}" style="margin-top:0.75rem;display:flex;gap:0.5rem;">
-                    <input type="text" name="body" class="form-control" placeholder="Написать сообщение команде..." required>
-                    <button type="submit" class="btn btn-primary">Отправить</button>
-                </form>
             </div>
         </div>
     </div>

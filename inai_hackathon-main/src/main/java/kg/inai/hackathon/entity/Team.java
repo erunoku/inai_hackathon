@@ -41,6 +41,9 @@ public class Team {
     @Column(name = "prize_place", length = 100)
     private String prizePlace;
 
+    @Column(name = "mentor_block", length = 60)
+    private String mentorBlock;
+
     @Column(name = "created_at", nullable = false)
     private Instant createdAt = Instant.now();
 
@@ -71,6 +74,9 @@ public class Team {
 
     public String getPrizePlace() { return prizePlace; }
     public void setPrizePlace(String prizePlace) { this.prizePlace = prizePlace; }
+
+    public String getMentorBlock() { return mentorBlock; }
+    public void setMentorBlock(String mentorBlock) { this.mentorBlock = mentorBlock; }
 
     public Instant getCreatedAt() { return createdAt; }
     public void setCreatedAt(Instant createdAt) { this.createdAt = createdAt; }

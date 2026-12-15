@@ -109,9 +109,13 @@ public class PublicController {
     }
 
     @GetMapping("/support")
-    public String supportPage(Model model) {
+    public String supportPage(Authentication authentication, Model model) {
         model.addAttribute("supportContacts", settingService.get(PlatformSettingService.KEY_SUPPORT_CONTACTS,
                 "E-mail: support@hackaton.kg | Telegram: @inai_hackathon_support"));
+        if (authentication != null && authentication.isAuthenticated()
+                && authentication.getPrincipal() instanceof CustomUserDetailsService.CustomUserPrincipal p) {
+            model.addAttribute("myTickets", supportTicketRepository.findByUserIdOrderByCreatedAtDesc(p.getUser().getId()));
+        }
         return "public/support";
     }
 

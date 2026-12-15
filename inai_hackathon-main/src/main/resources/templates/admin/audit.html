@@ -105,16 +105,16 @@
         <div style="display:flex;gap:1rem;flex-wrap:wrap;margin-bottom:0.75rem;font-size:0.8rem;color:var(--muted);">
             <span>Роли:</span>
             <span style="display:flex;align-items:center;gap:0.35rem;">
-                <span style="display:inline-block;width:12px;height:12px;border-radius:2px;background:#fee2e2;border:1px solid #fca5a5;"></span>Администратор
+                <span style="display:inline-block;width:12px;height:12px;border-radius:2px;background:rgba(239,68,68,0.28);border:1px solid rgba(248,113,113,0.5);"></span>Администратор
             </span>
             <span style="display:flex;align-items:center;gap:0.35rem;">
-                <span style="display:inline-block;width:12px;height:12px;border-radius:2px;background:#ede9fe;border:1px solid #c4b5fd;"></span>Жюри
+                <span style="display:inline-block;width:12px;height:12px;border-radius:2px;background:rgba(168,85,247,0.28);border:1px solid rgba(192,132,252,0.5);"></span>Жюри
             </span>
             <span style="display:flex;align-items:center;gap:0.35rem;">
-                <span style="display:inline-block;width:12px;height:12px;border-radius:2px;background:#dbeafe;border:1px solid #93c5fd;"></span>Ментор
+                <span style="display:inline-block;width:12px;height:12px;border-radius:2px;background:rgba(59,130,246,0.28);border:1px solid rgba(96,165,250,0.5);"></span>Ментор
             </span>
             <span style="display:flex;align-items:center;gap:0.35rem;">
-                <span style="display:inline-block;width:12px;height:12px;border-radius:2px;background:#ffffff;border:1px solid #e2e8f0;"></span>Участник
+                <span style="display:inline-block;width:12px;height:12px;border-radius:2px;background:var(--surface);border:1px solid var(--border);"></span>Участник
             </span>
         </div>
 
@@ -151,9 +151,9 @@
                               USER / other → white  (default)
                         -->
                         <tr th:each="log, iStat : ${logs}"
-                            th:style="${log.actorRole != null and log.actorRole == 'ADMIN'}  ? 'background:#fee2e2;' :
-                                      (${log.actorRole != null and log.actorRole == 'JURY'}   ? 'background:#ede9fe;' :
-                                      (${log.actorRole != null and log.actorRole == 'MENTOR'} ? 'background:#dbeafe;' : ''))">
+                            th:style="${log.actorRole != null and log.actorRole.contains('ADMIN')}  ? 'background:rgba(239,68,68,0.14);' :
+                                      (${log.actorRole != null and log.actorRole.contains('JURY')}   ? 'background:rgba(168,85,247,0.14);' :
+                                      (${log.actorRole != null and log.actorRole.contains('MENTOR')} ? 'background:rgba(59,130,246,0.14);' : ''))">
 
                             <!-- # (global sequential number) -->
                             <td style="color:var(--muted);font-size:0.8rem;"

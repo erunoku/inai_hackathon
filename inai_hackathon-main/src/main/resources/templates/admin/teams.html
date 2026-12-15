@@ -175,8 +175,7 @@
                 <thead class="table-light">
                   <tr>
                     <th>
-                      <a th:href="@{/admin/teams(hackathonId=${selectedHackathon?.id},status=${filterStatus},search=${filterSearch},page=0,sort='name,asc')}"
-                         class="text-decoration-none text-dark">
+                      <a th:href="@{/admin/teams(hackathonId=${selectedHackathon?.id},status=${filterStatus},search=${filterSearch},page=0,sort='name,asc')}">
                         Team &#x25B4;&#x25BE;
                       </a>
                     </th>
@@ -186,8 +185,7 @@
                     <th class="text-center">Members</th>
                     <th class="text-center">Prize Place</th>
                     <th>
-                      <a th:href="@{/admin/teams(hackathonId=${selectedHackathon?.id},status=${filterStatus},search=${filterSearch},page=0,sort='createdAt,desc')}"
-                         class="text-decoration-none text-dark">
+                      <a th:href="@{/admin/teams(hackathonId=${selectedHackathon?.id},status=${filterStatus},search=${filterSearch},page=0,sort='createdAt,desc')}">
                         Created &#x25B4;&#x25BE;
                       </a>
                     </th>
@@ -248,7 +246,7 @@
                     <!-- Created at -->
                     <td>
                       <span th:if="${team.createdAt != null}"
-                            th:text="${#temporals.format(team.createdAt, 'dd MMM yyyy')}">
+                            th:text="${timeUtils.formatBishkek(team.createdAt)}">
                         01 Jan 2025
                       </span>
                       <span th:if="${team.createdAt == null}" class="text-muted">—</span>

@@ -1,0 +1,568 @@
+<!DOCTYPE html>
+<html lang="ru" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head('Чат платформы')}"></head>
+<body>
+<div th:replace="~{fragments/layout :: navbar}"></div>
+
+<main class="container">
+    <div th:replace="~{fragments/layout :: alerts}"></div>
+
+    <div class="chat-intro card">
+        <div class="chat-intro-copy">
+            <h1 style="margin:0 0 0.25rem 0;font-size:1.35rem;">Центр общения платформы</h1>
+            <p style="margin:0;color:var(--muted);font-size:0.9rem;">
+                Каналы разделены: обсуждайте идеи в <strong>общем чате</strong>, решайте проектные вопросы с <strong>менторами</strong>, а организационные — в <strong>поддержке администрации</strong>.
+            </p>
+        </div>
+        <div class="chat-intro-pills">
+            <span class="badge badge-info">🌐 Общий чат</span>
+            <span class="badge badge-success">🎓 Менторы</span>
+            <span class="badge badge-warning">🛡 Администрация</span>
+        </div>
+    </div>
+
+    <div id="chatApp" class="chat-shell"
+         th:attr="data-tab=${activeTab},
+                  data-team-id=${activeTeam != null ? activeTeam.id : ''},
+                  data-ticket-id=${activeTicket != null ? activeTicket.id : ''},
+                  data-is-admin=${isAdmin}">
+
+        <!-- Left sidebar: Channels & Conversations -->
+        <aside class="chat-sidebar">
+            <div class="chat-tabs" role="tablist" aria-label="Каналы чата">
+                <a th:href="@{/chat(tab='general')}"
+                   class="chat-tab"
+                   th:classappend="${activeTab == 'general'} ? 'is-active'">
+                    <span>🌐 Общий</span>
+                    <span class="chat-tab-count" th:text="${generalCount}">0</span>
+                </a>
+                <a th:href="@{/chat(tab='mentor')}"
+                   class="chat-tab"
+                   th:classappend="${activeTab == 'mentor'} ? 'is-active'">
+                    <span>🎓 Менторы</span>
+                    <span class="chat-tab-count" th:text="${mentorConversations.size()}">0</span>
+                </a>
+                <a th:href="@{/chat(tab='support')}"
+                   class="chat-tab"
+                   th:classappend="${activeTab == 'support'} ? 'is-active'">
+                    <span>🛡 Админы</span>
+                    <span class="chat-tab-count" th:text="${supportConversations.size()}">0</span>
+                </a>
+            </div>
+
+            <!-- Search box for mentor/support lists -->
+            <div th:if="${activeTab != 'general'}" class="chat-search-wrap">
+                <input id="chatSearchInput" type="search" class="form-control chat-search"
+                       placeholder="Поиск диалога...">
+            </div>
+
+            <!-- Status filters for admin in support tab -->
+            <div th:if="${activeTab == 'support' and isAdmin}" class="chat-status-filters">
+                <a th:href="@{/chat(tab='support')}"
+                   class="btn btn-sm"
+                   th:classappend="${supportStatusFilter == null or supportStatusFilter == ''} ? 'btn-primary' : 'btn-secondary'">Все</a>
+                <a th:href="@{/chat(tab='support',status='NEW')}"
+                   class="btn btn-sm"
+                   th:classappend="${supportStatusFilter == 'NEW'} ? 'btn-primary' : 'btn-secondary'">Новые</a>
+                <a th:href="@{/chat(tab='support',status='IN_PROGRESS')}"
+                   class="btn btn-sm"
+                   th:classappend="${supportStatusFilter == 'IN_PROGRESS'} ? 'btn-primary' : 'btn-secondary'">В работе</a>
+                <a th:href="@{/chat(tab='support',status='CLOSED')}"
+                   class="btn btn-sm"
+                   th:classappend="${supportStatusFilter == 'CLOSED'} ? 'btn-primary' : 'btn-secondary'">Закрыты</a>
+            </div>
+
+            <!-- Conversation list -->
+            <div class="chat-list" id="chatConversationList">
+                <!-- General tab item -->
+                <th:block th:if="${activeTab == 'general'}">
+                    <a th:href="@{/chat(tab='general')}" class="chat-item is-active">
+                        <div class="chat-item-top">
+                            <strong>Общий чат приложения</strong>
+                            <span class="badge badge-info" th:text="${generalCount}">0</span>
+                        </div>
+                        <div class="chat-item-sub">Все участники, менторы, жюри и организаторы</div>
+                        <div class="chat-item-preview" th:text="${generalLastPreview}">Добро пожаловать!</div>
+                    </a>
+                    <div class="chat-sidebar-hint">
+                        <p style="margin:0 0 0.5rem 0;">Нужна помощь по проекту или платформе?</p>
+                        <div style="display:flex;flex-direction:column;gap:0.4rem;">
+                            <a th:href="@{/chat(tab='mentor')}" class="btn btn-sm btn-outline">Перейти к чату с ментором</a>
+                            <a th:href="@{/chat(tab='support')}" class="btn btn-sm btn-outline">Написать администрации</a>
+                        </div>
+                    </div>
+                </th:block>
+
+                <!-- Mentor conversations -->
+                <th:block th:if="${activeTab == 'mentor'}">
+                    <div th:if="${mentorConversations.isEmpty()}" class="chat-list-empty">
+                        У вас пока нет доступных диалогов с менторами. Создайте команду или вступите в неё.
+                    </div>
+                    <a th:each="conv : ${mentorConversations}"
+                       th:href="@{/chat(tab='mentor',teamId=${conv.id})}"
+                       class="chat-item"
+                       th:classappend="${activeTeam != null and activeTeam.id == conv.id} ? 'is-active'"
+                       th:attr="data-search=${conv.title + ' ' + conv.subtitle}">
+                        <div class="chat-item-top">
+                            <strong th:text="${conv.title}">Команда</strong>
+                            <span class="badge"
+                                  th:classappend="'badge-' + ${conv.statusCss}"
+                                  th:text="${conv.statusLabel}">Статус</span>
+                        </div>
+                        <div class="chat-item-sub" th:text="${conv.subtitle}">Ментор</div>
+                        <div class="chat-item-bottom">
+                            <span class="chat-item-preview" th:text="${conv.lastMessagePreview}">Превью</span>
+                            <span class="chat-item-time" th:text="${conv.lastTime}">—</span>
+                        </div>
+                    </a>
+                </th:block>
+
+                <!-- Support conversations -->
+                <th:block th:if="${activeTab == 'support'}">
+                    <details class="chat-new-ticket" th:open="${supportConversations.isEmpty()}">
+                        <summary class="btn btn-sm btn-primary" style="width:100%;">+ Новое обращение в администрацию</summary>
+                        <form method="post" th:action="@{/chat/support/new}" class="chat-new-ticket-form">
+                            <input type="text" name="subject" class="form-control" placeholder="Тема обращения" maxlength="200" required>
+                            <textarea name="body" class="form-control" rows="3" placeholder="Опишите вопрос или проблему..." required></textarea>
+                            <button type="submit" class="btn btn-sm btn-success" style="width:100%;">Создать диалог</button>
+                        </form>
+                    </details>
+                    <a th:href="@{/support}" class="btn btn-sm btn-outline" style="width:100%;margin-bottom:0.35rem;">Контакты техподдержки</a>
+
+                    <div th:if="${supportConversations.isEmpty()}" class="chat-list-empty">
+                        Обращений пока нет. Нажмите кнопку выше, чтобы задать вопрос администрации.
+                    </div>
+                    <a th:each="conv : ${supportConversations}"
+                       th:href="@{/chat(tab='support',ticketId=${conv.id},status=${supportStatusFilter})}"
+                       class="chat-item"
+                       th:classappend="${activeTicket != null and activeTicket.id == conv.id} ? 'is-active'"
+                       th:attr="data-search=${conv.title + ' ' + conv.subtitle}">
+                        <div class="chat-item-top">
+                            <strong th:text="${conv.title}">#1 Тема</strong>
+                            <span class="badge"
+                                  th:classappend="'badge-' + ${conv.statusCss}"
+                                  th:text="${conv.statusLabel}">Новое</span>
+                        </div>
+                        <div class="chat-item-sub" th:text="${conv.subtitle}">Отправитель</div>
+                        <div class="chat-item-bottom">
+                            <span class="chat-item-preview" th:text="${conv.lastMessagePreview}">Превью</span>
+                            <span class="chat-item-time" th:text="${conv.lastTime}">—</span>
+                        </div>
+                    </a>
+                </th:block>
+            </div>
+        </aside>
+
+        <!-- Right main panel -->
+        <section class="chat-main">
+            <!-- Header -->
+            <header class="chat-header">
+                <div th:if="${activeTab == 'general'}">
+                    <div class="chat-header-title-row">
+                        <h2 style="margin:0;font-size:1.15rem;">🌐 Общий чат приложения</h2>
+                        <span class="chat-online-dot">● Онлайн</span>
+                    </div>
+                    <p style="margin:0.2rem 0 0 0;font-size:0.84rem;color:var(--muted);">
+                        Открытый канал сообщества FIN-FUTURE 2026 · Автообновление каждые 4 сек
+                    </p>
+                </div>
+
+                <div th:if="${activeTab == 'mentor' and activeTeam != null}"
+                     style="display:flex;justify-content:space-between;align-items:center;gap:0.75rem;flex-wrap:wrap;width:100%;">
+                    <div>
+                        <div class="chat-header-title-row">
+                            <h2 style="margin:0;font-size:1.15rem;" th:text="'🎓 Чат с ментором — ' + ${activeTeam.name}">Команда</h2>
+                            <span class="chat-online-dot">● Онлайн</span>
+                        </div>
+                        <p style="margin:0.2rem 0 0 0;font-size:0.84rem;color:var(--muted);" th:text="${activeTeamMentors}">Ментор</p>
+                    </div>
+                    <div style="display:flex;gap:0.5rem;flex-wrap:wrap;">
+                        <a th:if="${isActiveTeamMember}" th:href="@{/teams/{id}(id=${activeTeam.id})}" class="btn btn-sm btn-outline">Карточка команды</a>
+                        <a th:if="${!isActiveTeamMember and isActiveTeamMentor}" th:href="@{/mentor/teams/{id}(id=${activeTeam.id})}" class="btn btn-sm btn-outline">Карточка команды</a>
+                        <a th:if="${!isActiveTeamMember and !isActiveTeamMentor and isAdmin}" th:href="@{/admin/teams/{id}(id=${activeTeam.id})}" class="btn btn-sm btn-outline">Карточка команды</a>
+                    </div>
+                </div>
+
+                <div th:if="${activeTab == 'mentor' and activeTeam == null}">
+                    <h2 style="margin:0;font-size:1.15rem;">🎓 Чат с менторами</h2>
+                    <p style="margin:0.2rem 0 0 0;font-size:0.84rem;color:var(--muted);">Выберите команду слева</p>
+                </div>
+
+                <div th:if="${activeTab == 'support' and activeTicket != null}"
+                     style="display:flex;justify-content:space-between;align-items:center;gap:0.75rem;flex-wrap:wrap;width:100%;">
+                    <div>
+                        <div class="chat-header-title-row">
+                            <h2 style="margin:0;font-size:1.15rem;" th:text="'🛡 #' + ${activeTicket.id} + ' ' + ${activeTicket.subject}">Обращение</h2>
+                            <span id="supportStatusBadge" class="badge"
+                                  th:classappend="'badge-' + ${activeTicketStatusCss}"
+                                  th:text="${activeTicketStatusLabel}">Новое</span>
+                        </div>
+                        <p style="margin:0.2rem 0 0 0;font-size:0.84rem;color:var(--muted);">
+                            Приватный диалог с администрацией платформы
+                            <span th:if="${activeTicket.assignedTo != null}" th:text="' · Ответственный: ' + ${activeTicket.assignedTo.fullName}"></span>
+                        </p>
+                    </div>
+                    <div th:if="${isAdmin}" style="display:flex;gap:0.5rem;align-items:center;">
+                        <label for="supportStatusSelect" style="font-size:0.8rem;color:var(--muted);margin:0;">Статус ответа:</label>
+                        <select id="supportStatusSelect" class="form-control" style="width:auto;padding:0.35rem 0.6rem;font-size:0.84rem;">
+                            <option th:each="st : ${ticketStatuses}"
+                                    th:value="${st.name()}"
+                                    th:text="${st.label}"
+                                    th:selected="${activeTicket.status == st}"></option>
+                        </select>
+                        <a th:href="@{/admin/support}" class="btn btn-sm btn-outline">Все тикеты</a>
+                    </div>
+                </div>
+
+                <div th:if="${activeTab == 'support' and activeTicket == null}">
+                    <h2 style="margin:0;font-size:1.15rem;">🛡 Поддержка администрации</h2>
+                    <p style="margin:0.2rem 0 0 0;font-size:0.84rem;color:var(--muted);">Создайте обращение или выберите существующее слева</p>
+                </div>
+            </header>
+
+            <!-- Messages area -->
+            <div id="chatMessages" class="chat-messages">
+                <div th:if="${messages == null or messages.isEmpty()}" class="chat-empty" id="chatEmptyState">
+                    <div style="font-size:1.8rem;margin-bottom:0.4rem;">💬</div>
+                    <div>Сообщений пока нет. Напишите первым!</div>
+                </div>
+
+                <div th:each="m : ${messages}"
+                     class="chat-msg"
+                     th:classappend="${m.mine} ? 'chat-msg--mine'"
+                     th:attr="data-msg-id=${m.id}">
+                    <div class="chat-avatar" th:text="${m.authorInitials}">А</div>
+                    <div class="chat-bubble">
+                        <div class="chat-meta">
+                            <strong th:text="${m.authorName}">Имя</strong>
+                            <span class="role-pill" th:classappend="'role-pill--' + ${m.roleCss}" th:text="${m.roleBadge}">Роль</span>
+                            <span class="chat-time" th:text="${m.formattedTime}">14:00</span>
+                            <button th:if="${m.canDelete}" type="button"
+                                    class="chat-del-btn"
+                                    title="Удалить сообщение"
+                                    th:attr="data-delete-id=${m.id}">✕</button>
+                        </div>
+                        <div class="chat-body" th:text="${m.body}">Текст сообщения</div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Composer -->
+            <div class="chat-composer-wrap"
+                 th:with="hasTarget=${activeTab == 'general' or (activeTab == 'mentor' and activeTeam != null) or (activeTab == 'support' and activeTicket != null)},
+                          isClosed=${(activeTab == 'mentor' and teamChatClosed == true) or (activeTab == 'support' and ticketClosed == true)}">
+
+                <div th:if="${hasTarget and isClosed}" class="alert alert-warning" style="margin:0;">
+                    <span th:if="${activeTab == 'mentor'}">Чат с ментором закрыт после публикации результатов хакатона.</span>
+                    <span th:if="${activeTab == 'support'}">Обращение закрыто. Если вопрос актуален, создайте новое обращение слева.</span>
+                </div>
+
+                <div th:if="${!hasTarget}" class="chat-composer-placeholder">
+                    Выберите диалог в списке слева или создайте новое обращение.
+                </div>
+
+                <form th:if="${hasTarget and !isClosed}" id="chatForm" class="chat-composer" onsubmit="return false;">
+                    <div id="chatError" class="alert alert-danger" style="display:none;margin:0 0 0.5rem 0;"></div>
+                    <div class="chat-composer-row">
+                        <textarea id="chatInput" class="form-control chat-input" rows="2" maxlength="1000"
+                                  placeholder="Напишите сообщение… (Enter — отправить, Shift+Enter — перенос строки)" required></textarea>
+                        <button id="chatSendBtn" type="submit" class="btn btn-primary chat-send-btn">Отправить</button>
+                    </div>
+                    <div class="chat-composer-foot">
+                        <span id="chatCharCount">0 / 1000</span>
+                        <span>Сообщения обновляются автоматически</span>
+                    </div>
+                </form>
+            </div>
+        </section>
+    </div>
+</main>
+
+<div th:replace="~{fragments/layout :: footer}"></div>
+
+<script th:inline="none">
+(function () {
+    var app = document.getElementById('chatApp');
+    if (!app) return;
+
+    var tab = app.getAttribute('data-tab') || 'general';
+    var teamId = app.getAttribute('data-team-id') || '';
+    var ticketId = app.getAttribute('data-ticket-id') || '';
+    var csrfTokenMeta = document.querySelector('meta[name="_csrf"]');
+    var csrfHeaderMeta = document.querySelector('meta[name="_csrf_header"]');
+    var csrfToken = csrfTokenMeta ? csrfTokenMeta.getAttribute('content') : '';
+    var csrfHeader = csrfHeaderMeta ? csrfHeaderMeta.getAttribute('content') : 'X-CSRF-TOKEN';
+
+    var messagesBox = document.getElementById('chatMessages');
+    var form = document.getElementById('chatForm');
+    var input = document.getElementById('chatInput');
+    var sendBtn = document.getElementById('chatSendBtn');
+    var errBox = document.getElementById('chatError');
+    var charCount = document.getElementById('chatCharCount');
+    var searchInput = document.getElementById('chatSearchInput');
+
+    function scrollToBottom() {
+        if (messagesBox) {
+            messagesBox.scrollTop = messagesBox.scrollHeight;
+        }
+    }
+    scrollToBottom();
+
+    function isNearBottom() {
+        if (!messagesBox) return true;
+        return (messagesBox.scrollHeight - messagesBox.scrollTop - messagesBox.clientHeight) < 80;
+    }
+
+    function showError(msg) {
+        if (!errBox) return;
+        if (!msg) {
+            errBox.style.display = 'none';
+            errBox.textContent = '';
+        } else {
+            errBox.textContent = msg;
+            errBox.style.display = 'block';
+        }
+    }
+
+    function buildMessageEl(m) {
+        var row = document.createElement('div');
+        row.className = 'chat-msg' + (m.mine ? ' chat-msg--mine' : '');
+        row.setAttribute('data-msg-id', String(m.id));
+
+        var avatar = document.createElement('div');
+        avatar.className = 'chat-avatar';
+        avatar.textContent = m.authorInitials || '?';
+
+        var bubble = document.createElement('div');
+        bubble.className = 'chat-bubble';
+
+        var meta = document.createElement('div');
+        meta.className = 'chat-meta';
+
+        var nameEl = document.createElement('strong');
+        nameEl.textContent = m.authorName || 'Участник';
+        meta.appendChild(nameEl);
+
+        var roleEl = document.createElement('span');
+        roleEl.className = 'role-pill role-pill--' + (m.roleCss || 'user');
+        roleEl.textContent = m.roleBadge || 'Участник';
+        meta.appendChild(roleEl);
+
+        var timeEl = document.createElement('span');
+        timeEl.className = 'chat-time';
+        timeEl.textContent = m.formattedTime || '';
+        meta.appendChild(timeEl);
+
+        if (m.canDelete) {
+            var delBtn = document.createElement('button');
+            delBtn.type = 'button';
+            delBtn.className = 'chat-del-btn';
+            delBtn.title = 'Удалить сообщение';
+            delBtn.textContent = '✕';
+            delBtn.setAttribute('data-delete-id', String(m.id));
+            meta.appendChild(delBtn);
+        }
+
+        var bodyEl = document.createElement('div');
+        bodyEl.className = 'chat-body';
+        bodyEl.textContent = m.body || '';
+
+        bubble.appendChild(meta);
+        bubble.appendChild(bodyEl);
+        row.appendChild(avatar);
+        row.appendChild(bubble);
+        return row;
+    }
+
+    function renderMessages(list) {
+        if (!messagesBox) return;
+        var stickBottom = isNearBottom();
+        messagesBox.innerHTML = '';
+        if (!list || list.length === 0) {
+            var empty = document.createElement('div');
+            empty.className = 'chat-empty';
+            empty.id = 'chatEmptyState';
+            var icon = document.createElement('div');
+            icon.style.fontSize = '1.8rem';
+            icon.style.marginBottom = '0.4rem';
+            icon.textContent = '💬';
+            var txt = document.createElement('div');
+            txt.textContent = 'Сообщений пока нет. Напишите первым!';
+            empty.appendChild(icon);
+            empty.appendChild(txt);
+            messagesBox.appendChild(empty);
+            return;
+        }
+        list.forEach(function (m) {
+            messagesBox.appendChild(buildMessageEl(m));
+        });
+        if (stickBottom) scrollToBottom();
+    }
+
+    function appendMessage(m) {
+        if (!messagesBox) return;
+        var emptyState = document.getElementById('chatEmptyState');
+        if (emptyState) emptyState.remove();
+        messagesBox.appendChild(buildMessageEl(m));
+        scrollToBottom();
+    }
+
+    function buildHeaders() {
+        var headers = { 'Content-Type': 'application/json' };
+        if (csrfToken && csrfHeader) {
+            headers[csrfHeader] = csrfToken;
+        }
+        return headers;
+    }
+
+    function hasActiveTarget() {
+        if (tab === 'general') return true;
+        if (tab === 'mentor') return Boolean(teamId);
+        if (tab === 'support') return Boolean(ticketId);
+        return false;
+    }
+
+    function sendMessage() {
+        if (!input || !hasActiveTarget()) return;
+        var text = input.value.trim();
+        if (!text) return;
+
+        var url = null;
+        var payload = { body: text };
+        if (tab === 'general') {
+            url = '/api/chat/general';
+        } else if (tab === 'mentor') {
+            url = '/api/chat/mentor/' + encodeURIComponent(teamId);
+        } else if (tab === 'support') {
+            url = '/api/chat/support/' + encodeURIComponent(ticketId);
+            var statusSelect = document.getElementById('supportStatusSelect');
+            if (statusSelect) {
+                payload.status = statusSelect.value;
+            }
+        }
+        if (!url) return;
+
+        showError('');
+        if (sendBtn) sendBtn.disabled = true;
+
+        fetch(url, {
+            method: 'POST',
+            headers: buildHeaders(),
+            body: JSON.stringify(payload)
+        })
+        .then(function (resp) {
+            return resp.json().then(function (data) {
+                return { ok: resp.ok, data: data };
+            });
+        })
+        .then(function (res) {
+            if (!res.ok) {
+                showError((res.data && res.data.error) || 'Не удалось отправить сообщение');
+                return;
+            }
+            var msg = res.data.message ? res.data.message : res.data;
+            appendMessage(msg);
+            input.value = '';
+            if (charCount) charCount.textContent = '0 / 1000';
+            if (res.data.statusLabel) {
+                var badge = document.getElementById('supportStatusBadge');
+                if (badge) badge.textContent = res.data.statusLabel;
+            }
+        })
+        .catch(function () {
+            showError('Ошибка сети при отправке сообщения');
+        })
+        .finally(function () {
+            if (sendBtn) sendBtn.disabled = false;
+            if (input) input.focus();
+        });
+    }
+
+    if (form && input) {
+        form.addEventListener('submit', function (e) {
+            e.preventDefault();
+            sendMessage();
+        });
+
+        input.addEventListener('input', function () {
+            if (charCount) {
+                charCount.textContent = input.value.length + ' / 1000';
+            }
+        });
+
+        input.addEventListener('keydown', function (e) {
+            if (e.key === 'Enter' && !e.shiftKey) {
+                e.preventDefault();
+                sendMessage();
+            }
+        });
+    }
+
+    if (messagesBox) {
+        messagesBox.addEventListener('click', function (e) {
+            var btn = e.target.closest('[data-delete-id]');
+            if (!btn) return;
+            var msgId = btn.getAttribute('data-delete-id');
+            if (!msgId) return;
+            if (!confirm('Удалить это сообщение?')) return;
+
+            fetch('/api/chat/general/' + encodeURIComponent(msgId), {
+                method: 'DELETE',
+                headers: buildHeaders()
+            })
+            .then(function (resp) {
+                if (!resp.ok) {
+                    return resp.json().then(function (d) {
+                        throw new Error((d && d.error) || 'Ошибка удаления');
+                    });
+                }
+                var row = messagesBox.querySelector('[data-msg-id="' + msgId + '"]');
+                if (row) row.remove();
+            })
+            .catch(function (err) {
+                showError(err.message);
+            });
+        });
+    }
+
+    if (searchInput) {
+        searchInput.addEventListener('input', function () {
+            var q = searchInput.value.trim().toLowerCase();
+            var items = document.querySelectorAll('#chatConversationList .chat-item');
+            items.forEach(function (item) {
+                var hay = (item.getAttribute('data-search') || item.textContent || '').toLowerCase();
+                item.style.display = (!q || hay.indexOf(q) !== -1) ? '' : 'none';
+            });
+        });
+    }
+
+    // Live polling every 4 seconds
+    if (hasActiveTarget()) {
+        setInterval(function () {
+            if (document.hidden) return;
+            if (input && input.value.trim().length > 0 && document.activeElement === input) {
+                // Still poll messages safely, input value is unaffected
+            }
+            var params = new URLSearchParams({ tab: tab });
+            if (teamId) params.set('teamId', teamId);
+            if (ticketId) params.set('ticketId', ticketId);
+
+            fetch('/api/chat/messages?' + params.toString(), {
+                headers: { 'Accept': 'application/json' }
+            })
+            .then(function (resp) { return resp.ok ? resp.json() : null; })
+            .then(function (data) {
+                if (!data || !Array.isArray(data.messages)) return;
+                renderMessages(data.messages);
+                if (data.statusLabel) {
+                    var badge = document.getElementById('supportStatusBadge');
+                    if (badge) badge.textContent = data.statusLabel;
+                }
+            })
+            .catch(function () {});
+        }, 4000);
+    }
+})();
+</script>
+</body>
+</html>

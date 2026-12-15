@@ -8,16 +8,16 @@
     <div class="card">
         <span class="badge badge-info" style="margin-bottom:0.65rem;">FIN-FUTURE 2026</span>
         <h1 class="card-title" style="font-size:1.45rem;">Вход в систему</h1>
-        <form method="post" th:action="@{/login}">
+        <form method="post" th:action="@{/login}" autocomplete="off">
             <div class="form-group">
                 <label for="username">E-mail</label>
-                <input id="username" type="email" name="username" class="form-control" placeholder="name@example.com" required autofocus>
+                <input id="username" type="email" name="username" class="form-control" placeholder="name@example.com" autocomplete="username" required autofocus>
             </div>
             <div class="form-group">
                 <label for="password">Пароль</label>
-                <input id="password" type="password" name="password" class="form-control" required>
+                <input id="password" type="password" name="password" class="form-control" autocomplete="new-password" required>
             </div>
-            <button type="submit" class="btn btn-primary" style="width:100%;padding:0.7rem;">Войти</button>
+            <button id="login-submit" type="submit" class="btn btn-primary" style="width:100%;padding:0.7rem;">Войти</button>
         </form>
         <div style="display:flex;justify-content:space-between;margin-top:1rem;font-size:0.9rem;">
             <a th:href="@{/forgot-password}">Забыли пароль?</a>
@@ -27,18 +27,38 @@
 
     <details class="card" style="font-size:0.85rem;" open>
         <summary style="cursor:pointer;font-weight:600;color:#fff;">Демо-аккаунты прототипа</summary>
-        <ul style="margin:0.75rem 0 0 1.2rem;padding:0;color:var(--muted);">
-            <li><strong style="color:var(--text);">Администратор (2FA):</strong> admin@hackaton.kg (или admin@inai.kg) / Admin123 (или admin123)</li>
-            <li><strong style="color:var(--text);">Ментор 1 (2FA):</strong> mentor1@hackaton.kg / Mentor123</li>
-            <li><strong style="color:var(--text);">Жюри 1 (2FA):</strong> jury1@hackaton.kg / Jury123</li>
-            <li><strong style="color:var(--text);">Тимлид 1 (NeuralKG, одобрен):</strong> lead1@hackaton.kg / User1234</li>
-            <li><strong style="color:var(--text);">Тимлид 2 (FinFlow, на проверке):</strong> lead2@hackaton.kg / User1234</li>
-            <li><strong style="color:var(--text);">Тимлид 3 (EduBot, подан):</strong> lead3@hackaton.kg / User1234</li>
-            <li><strong style="color:var(--text);">Тимлид 4 (GreenTech, черновик):</strong> lead4@hackaton.kg / User1234</li>
+        <ul style="margin:0.75rem 0 0 1.2rem;padding:0;color:var(--muted);display:flex;flex-direction:column;gap:0.4rem;">
+            <li>
+                <strong style="color:var(--text);">Администратор (2FA):</strong>
+                <code>admin@hackaton.kg</code> / <code>Admin123</code>
+                <button type="button" class="btn btn-sm btn-outline" style="padding:0.15rem 0.45rem;font-size:0.75rem;margin-left:0.35rem;" onclick="fillDemo('admin@hackaton.kg','Admin123')">Подставить</button>
+                <div style="margin-top:0.2rem;">
+                    также <code>admin@hackathon.kg</code> / <code>Admin123</code>
+                    <button type="button" class="btn btn-sm btn-outline" style="padding:0.15rem 0.45rem;font-size:0.75rem;margin-left:0.25rem;" onclick="fillDemo('admin@hackathon.kg','Admin123')">Подставить</button>
+                    или <code>admin@inai.kg</code> / <code>admin123</code>
+                    <button type="button" class="btn btn-sm btn-outline" style="padding:0.15rem 0.45rem;font-size:0.75rem;margin-left:0.25rem;" onclick="fillDemo('admin@inai.kg','admin123')">Подставить</button>
+                </div>
+            </li>
+            <li><strong style="color:var(--text);">Ментор 1 (2FA):</strong> mentor1@hackaton.kg / Mentor123 <button type="button" class="btn btn-sm btn-outline" style="padding:0.15rem 0.45rem;font-size:0.75rem;margin-left:0.35rem;" onclick="fillDemo('mentor1@hackaton.kg','Mentor123')">Подставить</button></li>
+            <li><strong style="color:var(--text);">Жюри 1 (2FA):</strong> jury1@hackaton.kg / Jury123 <button type="button" class="btn btn-sm btn-outline" style="padding:0.15rem 0.45rem;font-size:0.75rem;margin-left:0.35rem;" onclick="fillDemo('jury1@hackaton.kg','Jury123')">Подставить</button></li>
+            <li><strong style="color:var(--text);">Тимлид 1 (NeuralKG, одобрен):</strong> lead1@hackaton.kg / User1234 <button type="button" class="btn btn-sm btn-outline" style="padding:0.15rem 0.45rem;font-size:0.75rem;margin-left:0.35rem;" onclick="fillDemo('lead1@hackaton.kg','User1234')">Подставить</button></li>
+            <li><strong style="color:var(--text);">Тимлид 2 (FinFlow, на проверке):</strong> lead2@hackaton.kg / User1234 <button type="button" class="btn btn-sm btn-outline" style="padding:0.15rem 0.45rem;font-size:0.75rem;margin-left:0.35rem;" onclick="fillDemo('lead2@hackaton.kg','User1234')">Подставить</button></li>
+            <li><strong style="color:var(--text);">Тимлид 3 (EduBot, подан):</strong> lead3@hackaton.kg / User1234 <button type="button" class="btn btn-sm btn-outline" style="padding:0.15rem 0.45rem;font-size:0.75rem;margin-left:0.35rem;" onclick="fillDemo('lead3@hackaton.kg','User1234')">Подставить</button></li>
+            <li><strong style="color:var(--text);">Тимлид 4 (GreenTech, черновик):</strong> lead4@hackaton.kg / User1234 <button type="button" class="btn btn-sm btn-outline" style="padding:0.15rem 0.45rem;font-size:0.75rem;margin-left:0.35rem;" onclick="fillDemo('lead4@hackaton.kg','User1234')">Подставить</button></li>
         </ul>
         <p style="margin-top:0.6rem;color:var(--muted);font-size:0.8rem;">* Для ролей Администратор, Ментор и Жюри при входе открывается страница 2FA с подсказкой кода подтверждения для быстрого тестирования прототипа.</p>
     </details>
 </main>
+<script>
+function fillDemo(email, password) {
+    var userInput = document.getElementById('username');
+    var passInput = document.getElementById('password');
+    var submitBtn = document.getElementById('login-submit');
+    if (userInput) userInput.value = email;
+    if (passInput) passInput.value = password;
+    if (submitBtn) submitBtn.focus();
+}
+</script>
 <div th:replace="~{fragments/layout :: footer}"></div>
 </body>
 </html>

@@ -29,6 +29,21 @@ public class Hackathon {
     @Column(name = "banner_url", length = 500)
     private String bannerUrl;
 
+    @Column(name = "banner_badge", length = 80)
+    private String bannerBadge;
+
+    @Column(name = "banner_location", length = 120)
+    private String bannerLocation;
+
+    @Column(name = "banner_theme", length = 120)
+    private String bannerTheme;
+
+    @Column(name = "banner_audience", length = 120)
+    private String bannerAudience;
+
+    @Column(name = "banner_organizer", length = 120)
+    private String bannerOrganizer;
+
     @Enumerated(EnumType.STRING)
     @Column(nullable = false, length = 20)
     private HackathonStatus status = HackathonStatus.DRAFT;
@@ -100,6 +115,41 @@ public class Hackathon {
 
     public String getBannerUrl() { return bannerUrl; }
     public void setBannerUrl(String bannerUrl) { this.bannerUrl = bannerUrl; }
+
+    public String getBannerBadge() { return bannerBadge; }
+    public void setBannerBadge(String bannerBadge) { this.bannerBadge = bannerBadge; }
+
+    public String getBannerLocation() { return bannerLocation; }
+    public void setBannerLocation(String bannerLocation) { this.bannerLocation = bannerLocation; }
+
+    public String getBannerTheme() { return bannerTheme; }
+    public void setBannerTheme(String bannerTheme) { this.bannerTheme = bannerTheme; }
+
+    public String getBannerAudience() { return bannerAudience; }
+    public void setBannerAudience(String bannerAudience) { this.bannerAudience = bannerAudience; }
+
+    public String getBannerOrganizer() { return bannerOrganizer; }
+    public void setBannerOrganizer(String bannerOrganizer) { this.bannerOrganizer = bannerOrganizer; }
+
+    public String getDisplayBannerBadge() {
+        return (bannerBadge != null && !bannerBadge.isBlank()) ? bannerBadge : "FIN-FUTURE 2026";
+    }
+
+    public String getDisplayBannerLocation() {
+        return (bannerLocation != null && !bannerLocation.isBlank()) ? bannerLocation : "INAI.KG · Бишкек";
+    }
+
+    public String getDisplayBannerTheme() {
+        return (bannerTheme != null && !bannerTheme.isBlank()) ? bannerTheme : "ИИ в финансах";
+    }
+
+    public String getDisplayBannerAudience() {
+        return (bannerAudience != null && !bannerAudience.isBlank()) ? bannerAudience : "8–11 кл. и 1–2 к.";
+    }
+
+    public String getDisplayBannerOrganizer() {
+        return (bannerOrganizer != null && !bannerOrganizer.isBlank()) ? bannerOrganizer : "INAI.KG";
+    }
 
     public HackathonStatus getStatus() { return status; }
     public void setStatus(HackathonStatus status) { this.status = status; }

@@ -67,10 +67,15 @@ public class AuthHandlers implements AuthenticationSuccessHandler, Authenticatio
         Set<Role> distinctRoles = user.getRoles().stream()
                 .map(r -> r.getRole())
                 .collect(Collectors.toSet());
+        if (distinctRoles.contains(Role.ADMIN)) {
+            if (distinctRoles.contains(Role.MENTOR) || distinctRoles.contains(Role.JURY)) {
+                return "/workspace";
+            }
+            return "/admin";
+        }
         if (distinctRoles.size() > 1) {
             return "/workspace";
         }
-        if (distinctRoles.contains(Role.ADMIN)) return "/admin";
         if (distinctRoles.contains(Role.MENTOR)) return "/mentor/room";
         if (distinctRoles.contains(Role.JURY)) return "/jury/teams";
         return "/dashboard";
@@ -83,16 +88,27 @@ public class AuthHandlers implements AuthenticationSuccessHandler, Authenticatio
         String email = request.getParameter("username");
         String errorMsg = "Неверный e-mail или пароль";
 
-        if (exception instanceof LockedException) {
-            errorMsg = exception.getMessage();
+        LockedException lockedEx = findLockedException(exception);
+        if (lockedEx != null) {
+            errorMsg = lockedEx.getMessage();
         } else if (email != null && !email.isBlank()) {
             userRepository.findByEmailIgnoreCase(email.trim()).ifPresent(user -> {
-                int attempts = user.getFailedAttempts() + 1;
+                if (user.isBlocked()) {
+                    return;
+                }
+                Instant now = Instant.now();
+                if (user.getLockedUntil() != null && now.isBefore(user.getLockedUntil())) {
+                    return;
+                }
+                int baseAttempts = (user.getLockedUntil() != null) ? 0 : user.getFailedAttempts();
+                int attempts = baseAttempts + 1;
                 user.setFailedAttempts(attempts);
                 if (attempts >= 5) {
-                    user.setLockedUntil(Instant.now().plus(15, ChronoUnit.MINUTES));
+                    user.setLockedUntil(now.plus(15, ChronoUnit.MINUTES));
                     notificationService.notify(user, "ACCOUNT_LOCKED", "Вход временно заблокирован",
                             "Зафиксировано 5 неудачных попыток входа. Повторите попытку через 15 минут.");
+                } else {
+                    user.setLockedUntil(null);
                 }
                 userRepository.save(user);
                 auditService.log(user, "LOGIN_FAILED", "user", user.getId(), null, "Попытка #" + attempts);
@@ -100,5 +116,16 @@ public class AuthHandlers implements AuthenticationSuccessHandler, Authenticatio
         }
 
         response.sendRedirect("/login?error=" + URLEncoder.encode(errorMsg, StandardCharsets.UTF_8));
+    }
+
+    private LockedException findLockedException(Throwable ex) {
+        Throwable cur = ex;
+        while (cur != null) {
+            if (cur instanceof LockedException le) {
+                return le;
+            }
+            cur = cur.getCause();
+        }
+        return null;
     }
 }

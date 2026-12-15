@@ -14,12 +14,17 @@ import org.springframework.security.core.Authentication;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
 import org.springframework.web.bind.annotation.*;
+import org.springframework.web.multipart.MultipartFile;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 
 import java.io.IOException;
 import java.io.PrintWriter;
 import java.math.BigDecimal;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.Paths;
+import java.nio.file.StandardCopyOption;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
@@ -51,6 +56,8 @@ public class AdminController {
     private final JuryScoreRepository juryScoreRepository;
     private final AuditLogRepository auditLogRepository;
     private final SupportTicketRepository supportTicketRepository;
+    private final SupportMessageRepository supportMessageRepository;
+    private final TeamCommentRepository teamCommentRepository;
 
     public AdminController(HackathonService hackathonService,
                            UserService userService,
@@ -71,7 +78,9 @@ public class AdminController {
                            JuryAssignmentRepository juryAssignmentRepository,
                            JuryScoreRepository juryScoreRepository,
                            AuditLogRepository auditLogRepository,
-                           SupportTicketRepository supportTicketRepository) {
+                           SupportTicketRepository supportTicketRepository,
+                           SupportMessageRepository supportMessageRepository,
+                           TeamCommentRepository teamCommentRepository) {
         this.hackathonService = hackathonService;
         this.userService = userService;
         this.teamService = teamService;
@@ -92,6 +101,8 @@ public class AdminController {
         this.juryScoreRepository = juryScoreRepository;
         this.auditLogRepository = auditLogRepository;
         this.supportTicketRepository = supportTicketRepository;
+        this.supportMessageRepository = supportMessageRepository;
+        this.teamCommentRepository = teamCommentRepository;
     }
 
     private User getAdmin(Authentication auth) {
@@ -280,6 +291,13 @@ public class AdminController {
                                 @RequestParam String shortDescription,
                                 @RequestParam String taskText,
                                 @RequestParam(required = false) String bannerUrl,
+                                @RequestParam(value = "bannerFile", required = false) MultipartFile bannerFile,
+                                @RequestParam(defaultValue = "false") boolean clearBanner,
+                                @RequestParam(required = false) String bannerBadge,
+                                @RequestParam(required = false) String bannerLocation,
+                                @RequestParam(required = false) String bannerTheme,
+                                @RequestParam(required = false) String bannerAudience,
+                                @RequestParam(required = false) String bannerOrganizer,
                                 @RequestParam String regStartStr,
                                 @RequestParam String regDeadlineStr,
                                 @RequestParam String submitDeadlineStr,
@@ -304,12 +322,25 @@ public class AdminController {
                                 RedirectAttributes ra) {
         User admin = getAdmin(auth);
         try {
+            String effectiveBannerUrl = (bannerUrl != null && !bannerUrl.isBlank()) ? bannerUrl.trim() : null;
+            if (clearBanner) {
+                effectiveBannerUrl = null;
+            }
+            if (bannerFile != null && !bannerFile.isEmpty()) {
+                effectiveBannerUrl = storeBannerFile(bannerFile);
+            }
+
             Hackathon form = new Hackathon();
             form.setId(id);
             form.setTitle(title);
             form.setShortDescription(shortDescription);
             form.setTaskText(taskText);
-            form.setBannerUrl(bannerUrl);
+            form.setBannerUrl(effectiveBannerUrl);
+            form.setBannerBadge(bannerBadge);
+            form.setBannerLocation(bannerLocation);
+            form.setBannerTheme(bannerTheme);
+            form.setBannerAudience(bannerAudience);
+            form.setBannerOrganizer(bannerOrganizer);
             form.setRegStart(TimeUtils.parseFromBishkekInput(regStartStr));
             form.setRegDeadline(TimeUtils.parseFromBishkekInput(regDeadlineStr));
             form.setSubmitDeadline(TimeUtils.parseFromBishkekInput(submitDeadlineStr));
@@ -333,6 +364,25 @@ public class AdminController {
             ra.addFlashAttribute("error", ex.getMessage());
             return id != null ? "redirect:/admin/hackathons/" + id + "/edit" : "redirect:/admin/hackathons/new";
         }
+    }
+
+    private String storeBannerFile(MultipartFile file) throws IOException {
+        if (file.getSize() > 2L * 1024 * 1024) {
+            throw new IllegalArgumentException("Допустимы только изображения PNG, JPG, WEBP или GIF до 2 МБ");
+        }
+        String contentType = file.getContentType() != null ? file.getContentType().toLowerCase(Locale.ROOT) : "";
+        String ext = switch (contentType) {
+            case "image/png" -> ".png";
+            case "image/jpeg", "image/jpg" -> ".jpg";
+            case "image/webp" -> ".webp";
+            case "image/gif" -> ".gif";
+            default -> throw new IllegalArgumentException("Допустимы только изображения PNG, JPG, WEBP или GIF до 2 МБ");
+        };
+        Path dir = Paths.get("data", "uploads", "banners").toAbsolutePath().normalize();
+        Files.createDirectories(dir);
+        String filename = UUID.randomUUID() + ext;
+        Files.copy(file.getInputStream(), dir.resolve(filename), StandardCopyOption.REPLACE_EXISTING);
+        return "/uploads/banners/" + filename;
     }
 
     @PostMapping("/hackathons/{id}/publish")
@@ -608,21 +658,45 @@ public class AdminController {
     @GetMapping("/teams/{id}")
     public String teamDetail(@PathVariable Long id, Model model) {
         Team team = teamService.getById(id);
+        List<Submission> submissions = submissionRepository.findByTeamIdOrderByVersionDesc(id);
+        List<MentorAssignment> mentorAssignments = mentorAssignmentRepository.findByTeamIdAndActiveTrue(id);
+        List<JuryScore> scores = juryScoreRepository.findByTeamIdAndDraftFalse(id);
+
         model.addAttribute("team", team);
         model.addAttribute("members", teamMemberRepository.findByTeamId(id));
-        model.addAttribute("submissions", submissionRepository.findByTeamIdOrderByVersionDesc(id));
-        model.addAttribute("mentorAssignments", mentorAssignmentRepository.findByTeamIdAndActiveTrue(id));
+        model.addAttribute("submissions", submissions);
+        model.addAttribute("submission", submissions.isEmpty() ? null : submissions.get(0));
+        model.addAttribute("mentorAssignments", mentorAssignments);
+        model.addAttribute("currentMentor", mentorAssignments.isEmpty() ? null : mentorAssignments.get(0).getMentor());
         model.addAttribute("decisions", mentorDecisionRepository.findByTeamIdOrderByDecidedAtDesc(id));
-        model.addAttribute("scores", juryScoreRepository.findByTeamIdAndDraftFalse(id));
+        model.addAttribute("comments", teamCommentRepository.findByTeamIdOrderByCreatedAtAsc(id));
+        model.addAttribute("scores", scores);
+        model.addAttribute("juryScores", scores);
         return "admin/team_card";
     }
 
-    @PostMapping("/teams/{id}/leader")
+    @PostMapping({"/teams/{id}/leader", "/teams/{id}/change-leader"})
     public String changeLeader(@PathVariable Long id, @RequestParam Long newLeaderId,
                                Authentication auth, RedirectAttributes ra) {
         try {
             teamService.changeTeamlead(getAdmin(auth), id, newLeaderId);
             ra.addFlashAttribute("success", "Тимлид команды изменён");
+        } catch (Exception ex) {
+            ra.addFlashAttribute("error", ex.getMessage());
+        }
+        return "redirect:/admin/teams/" + id;
+    }
+
+    @PostMapping("/teams/{id}/set-prize")
+    public String setTeamPrize(@PathVariable Long id,
+                               @RequestParam(required = false) String place,
+                               @RequestParam(required = false) String prizePlace,
+                               Authentication auth,
+                               RedirectAttributes ra) {
+        try {
+            String effectivePlace = prizePlace != null ? prizePlace : place;
+            scoringService.setPrizePlace(getAdmin(auth), id, effectivePlace);
+            ra.addFlashAttribute("success", "Призовое место обновлено");
         } catch (Exception ex) {
             ra.addFlashAttribute("error", ex.getMessage());
         }
@@ -696,6 +770,17 @@ public class AdminController {
             }
         }
 
+        List<User> allUsers = userRepository.findAll();
+        List<User> candidates = List.of();
+        if (selected != null) {
+            Set<Long> existingMentorIds = mentors.stream().map(User::getId).collect(Collectors.toSet());
+            Long hId = selected.getId();
+            candidates = allUsers.stream()
+                    .filter(u -> !existingMentorIds.contains(u.getId()))
+                    .filter(u -> !teamMemberRepository.existsByTeamHackathonIdAndUserId(hId, u.getId()))
+                    .toList();
+        }
+
         model.addAttribute("hackathons", hackathons);
         model.addAttribute("selectedHackathon", selected);
         model.addAttribute("mentors", mentors);
@@ -703,7 +788,8 @@ public class AdminController {
         model.addAttribute("assignmentMap", assignmentMap);
         model.addAttribute("assignedCounts", assignedCounts);
         model.addAttribute("reviewedCounts", reviewedCounts);
-        model.addAttribute("allUsers", userRepository.findAll());
+        model.addAttribute("allUsers", allUsers);
+        model.addAttribute("candidates", candidates);
         return "admin/mentors";
     }
 
@@ -720,10 +806,21 @@ public class AdminController {
     }
 
     @PostMapping("/mentors/revoke")
-    public String revokeMentor(@RequestParam Long userRoleId, @RequestParam Long hackathonId,
+    public String revokeMentor(@RequestParam(required = false) Long userRoleId,
+                               @RequestParam(required = false) Long mentorId,
+                               @RequestParam Long hackathonId,
                                Authentication auth, RedirectAttributes ra) {
         try {
-            userService.revokeRole(getAdmin(auth), userRoleId);
+            Long effectiveRoleId = userRoleId;
+            if (effectiveRoleId == null && mentorId != null) {
+                effectiveRoleId = userRoleRepository.findByUserIdAndRoleAndHackathonId(mentorId, Role.MENTOR, hackathonId)
+                        .map(UserRole::getId)
+                        .orElseThrow(() -> new IllegalArgumentException("Роль ментора не найдена"));
+            }
+            if (effectiveRoleId == null) {
+                throw new IllegalArgumentException("Не указан ментор для отзыва роли");
+            }
+            userService.revokeRole(getAdmin(auth), effectiveRoleId);
             ra.addFlashAttribute("success", "Роль ментора отозвана, нерассмотренные команды возвращены в нераспределённые");
         } catch (Exception ex) {
             ra.addFlashAttribute("error", ex.getMessage());
@@ -765,8 +862,47 @@ public class AdminController {
             List<Team> assignedTeams = activeAssignments.stream()
                     .map(MentorAssignment::getTeam).distinct().toList();
             Map<Long, User> assignmentMap = new HashMap<>();
+            Map<Long, Set<Long>> teamActiveMentorIds = new HashMap<>();
             for (MentorAssignment ma : activeAssignments) {
                 assignmentMap.putIfAbsent(ma.getTeam().getId(), ma.getMentor());
+                teamActiveMentorIds.computeIfAbsent(ma.getTeam().getId(), k -> new HashSet<>())
+                        .add(ma.getMentor().getId());
+            }
+
+            List<Team> allHackathonTeams = new ArrayList<>(teamRepository.findByHackathonIdOrderByCreatedAtDesc(hId));
+            allHackathonTeams.sort(Comparator.comparing(Team::getCreatedAt, Comparator.nullsLast(Comparator.naturalOrder()))
+                    .thenComparing(Team::getId, Comparator.nullsLast(Comparator.naturalOrder())));
+            List<Team> teamsWithoutBlock = allHackathonTeams.stream()
+                    .filter(t -> t.getMentorBlock() == null || t.getMentorBlock().isBlank())
+                    .toList();
+            Map<String, List<Team>> blocksMap = AssignmentService.groupTeamsByBlock(allHackathonTeams);
+            Map<String, User> blockMentorMap = new LinkedHashMap<>();
+            Map<String, String> blockMentorSummary = new LinkedHashMap<>();
+            for (Map.Entry<String, List<Team>> entry : blocksMap.entrySet()) {
+                List<Team> blockTeams = entry.getValue();
+                Set<Long> distinctMentorIds = new LinkedHashSet<>();
+                boolean allHaveAssignment = true;
+                for (Team t : blockTeams) {
+                    Set<Long> mIds = teamActiveMentorIds.getOrDefault(t.getId(), Set.of());
+                    if (mIds.isEmpty()) {
+                        allHaveAssignment = false;
+                    } else {
+                        distinctMentorIds.addAll(mIds);
+                    }
+                }
+                if (allHaveAssignment && distinctMentorIds.size() == 1) {
+                    Long commonId = distinctMentorIds.iterator().next();
+                    User commonMentor = assignmentMap.values().stream()
+                            .filter(u -> u.getId().equals(commonId))
+                            .findFirst()
+                            .orElseGet(() -> userRepository.findById(commonId).orElse(null));
+                    blockMentorMap.put(entry.getKey(), commonMentor);
+                    if (commonMentor != null) {
+                        blockMentorSummary.put(entry.getKey(), commonMentor.getFullName());
+                    }
+                } else if (!distinctMentorIds.isEmpty()) {
+                    blockMentorSummary.put(entry.getKey(), "Назначено частично / разные менторы");
+                }
             }
 
             model.addAttribute("unassignedTeams", unassigned);
@@ -778,10 +914,32 @@ public class AdminController {
             model.addAttribute("mentorReviewed", mentorReviewed);
             model.addAttribute("activeAssignments", activeAssignments);
             model.addAttribute("mentorDeadlinePassed", Instant.now().isAfter(selected.getMentorDeadline()));
+            model.addAttribute("allHackathonTeams", allHackathonTeams);
+            model.addAttribute("teamsWithoutBlock", teamsWithoutBlock);
+            model.addAttribute("blocksMap", blocksMap);
+            model.addAttribute("blockMentorMap", blockMentorMap);
+            model.addAttribute("blockMentorSummary", blockMentorSummary);
+            model.addAttribute("existingBlockNames", new ArrayList<>(blocksMap.keySet()));
+            model.addAttribute("blockCount", blocksMap.size());
 
             if (previewAuto) {
                 try {
-                    model.addAttribute("autoPreviewPlan", assignmentService.previewRoundRobin(hId));
+                    Map<Team, List<User>> multiPlan = assignmentService.previewRoundRobinMulti(hId);
+                    Map<Team, User> singlePlan = new LinkedHashMap<>();
+                    List<Map<String, Object>> roundRobinPreview = new ArrayList<>();
+                    for (Map.Entry<Team, List<User>> entry : multiPlan.entrySet()) {
+                        if (!entry.getValue().isEmpty()) {
+                            singlePlan.put(entry.getKey(), entry.getValue().get(0));
+                        }
+                        for (User m : entry.getValue()) {
+                            Map<String, Object> row = new LinkedHashMap<>();
+                            row.put("team", entry.getKey());
+                            row.put("mentor", m);
+                            roundRobinPreview.add(row);
+                        }
+                    }
+                    model.addAttribute("autoPreviewPlan", singlePlan);
+                    model.addAttribute("roundRobinPreview", roundRobinPreview);
                 } catch (Exception ex) {
                     model.addAttribute("error", ex.getMessage());
                 }
@@ -790,14 +948,27 @@ public class AdminController {
         return "admin/assignment";
     }
 
+    @PostMapping("/assignment/round-robin-preview")
+    public String previewRoundRobin(@RequestParam Long hackathonId) {
+        return "redirect:/admin/assignment?hackathonId=" + hackathonId + "&previewAuto=true";
+    }
+
     @PostMapping("/assignment/assign")
     public String assignManual(@RequestParam Long hackathonId,
                                @RequestParam(value = "teamIds", required = false) List<Long> teamIds,
+                               @RequestParam(value = "teamId", required = false) Long teamId,
                                @RequestParam Long mentorId,
                                Authentication auth,
                                RedirectAttributes ra) {
         try {
-            assignmentService.assignTeamsToMentor(getAdmin(auth), teamIds, mentorId);
+            List<Long> effectiveTeamIds = new ArrayList<>();
+            if (teamIds != null) {
+                effectiveTeamIds.addAll(teamIds);
+            }
+            if (teamId != null && !effectiveTeamIds.contains(teamId)) {
+                effectiveTeamIds.add(teamId);
+            }
+            assignmentService.assignTeamsToMentor(getAdmin(auth), effectiveTeamIds, mentorId);
             ra.addFlashAttribute("success", "Команды закреплены за ментором");
         } catch (Exception ex) {
             ra.addFlashAttribute("error", ex.getMessage());
@@ -805,7 +976,7 @@ public class AdminController {
         return "redirect:/admin/assignment?hackathonId=" + hackathonId;
     }
 
-    @PostMapping("/assignment/auto/confirm")
+    @PostMapping({"/assignment/auto/confirm", "/assignment/round-robin-confirm"})
     public String confirmAuto(@RequestParam Long hackathonId, Authentication auth, RedirectAttributes ra) {
         try {
             assignmentService.confirmRoundRobin(getAdmin(auth), hackathonId);
@@ -834,6 +1005,102 @@ public class AdminController {
         try {
             assignmentService.unassignTeam(getAdmin(auth), teamId);
             ra.addFlashAttribute("success", "Назначение снято");
+        } catch (Exception ex) {
+            ra.addFlashAttribute("error", ex.getMessage());
+        }
+        return "redirect:/admin/assignment?hackathonId=" + hackathonId;
+    }
+
+    @PostMapping("/assignment/blocks/auto-split")
+    public String autoSplitBlocks(@RequestParam Long hackathonId,
+                                  @RequestParam(defaultValue = "BY_MENTORS") String mode,
+                                  @RequestParam(required = false) Integer blockSize,
+                                  @RequestParam(required = false) Integer blockCount,
+                                  @RequestParam(defaultValue = "false") boolean onlyWithoutBlock,
+                                  Authentication auth,
+                                  RedirectAttributes ra) {
+        try {
+            int created = assignmentService.autoSplitIntoBlocks(getAdmin(auth), hackathonId, mode, blockSize, blockCount, onlyWithoutBlock);
+            ra.addFlashAttribute("success", "Команды разделены на блоки (" + created + ")");
+        } catch (Exception ex) {
+            ra.addFlashAttribute("error", ex.getMessage());
+        }
+        return "redirect:/admin/assignment?hackathonId=" + hackathonId;
+    }
+
+    @PostMapping("/assignment/blocks/move")
+    public String moveTeamsToBlock(@RequestParam Long hackathonId,
+                                   @RequestParam(value = "teamIds", required = false) List<Long> teamIds,
+                                   @RequestParam(required = false) String blockName,
+                                   @RequestParam(required = false) String customBlockName,
+                                   Authentication auth,
+                                   RedirectAttributes ra) {
+        try {
+            String effectiveBlock = (customBlockName != null && !customBlockName.isBlank())
+                    ? customBlockName.trim()
+                    : blockName;
+            assignmentService.setTeamsBlock(getAdmin(auth), hackathonId, teamIds, effectiveBlock);
+            String label = (effectiveBlock == null || effectiveBlock.isBlank())
+                    ? "Команды убраны из блока"
+                    : "Команды перенесены в «" + effectiveBlock.trim() + "»";
+            ra.addFlashAttribute("success", label);
+        } catch (Exception ex) {
+            ra.addFlashAttribute("error", ex.getMessage());
+        }
+        return "redirect:/admin/assignment?hackathonId=" + hackathonId;
+    }
+
+    @PostMapping("/assignment/blocks/assign")
+    public String assignBlockToMentor(@RequestParam Long hackathonId,
+                                      @RequestParam String blockName,
+                                      @RequestParam Long mentorId,
+                                      Authentication auth,
+                                      RedirectAttributes ra) {
+        try {
+            assignmentService.assignBlockToMentor(getAdmin(auth), hackathonId, blockName, mentorId);
+            ra.addFlashAttribute("success", "Блок «" + blockName + "» закреплён за ментором");
+        } catch (Exception ex) {
+            ra.addFlashAttribute("error", ex.getMessage());
+        }
+        return "redirect:/admin/assignment?hackathonId=" + hackathonId;
+    }
+
+    @PostMapping("/assignment/blocks/auto-assign")
+    public String autoAssignBlocks(@RequestParam Long hackathonId,
+                                   Authentication auth,
+                                   RedirectAttributes ra) {
+        try {
+            int count = assignmentService.assignAllBlocksAuto(getAdmin(auth), hackathonId);
+            ra.addFlashAttribute("success", count > 0
+                    ? "Блоки автоматически распределены между менторами (" + count + ")"
+                    : "Все блоки уже имеют назначенных менторов");
+        } catch (Exception ex) {
+            ra.addFlashAttribute("error", ex.getMessage());
+        }
+        return "redirect:/admin/assignment?hackathonId=" + hackathonId;
+    }
+
+    @PostMapping("/assignment/blocks/unassign")
+    public String unassignBlock(@RequestParam Long hackathonId,
+                                @RequestParam String blockName,
+                                Authentication auth,
+                                RedirectAttributes ra) {
+        try {
+            assignmentService.unassignBlock(getAdmin(auth), hackathonId, blockName);
+            ra.addFlashAttribute("success", "Назначения менторов сняты с блока «" + blockName + "»");
+        } catch (Exception ex) {
+            ra.addFlashAttribute("error", ex.getMessage());
+        }
+        return "redirect:/admin/assignment?hackathonId=" + hackathonId;
+    }
+
+    @PostMapping("/assignment/blocks/clear")
+    public String clearBlocks(@RequestParam Long hackathonId,
+                              Authentication auth,
+                              RedirectAttributes ra) {
+        try {
+            assignmentService.clearBlocks(getAdmin(auth), hackathonId);
+            ra.addFlashAttribute("success", "Разбиение на блоки очищено");
         } catch (Exception ex) {
             ra.addFlashAttribute("error", ex.getMessage());
         }
@@ -880,6 +1147,13 @@ public class AdminController {
                 poolAssignmentsMap.computeIfAbsent(ja.getJury().getId(), k -> new ArrayList<>()).add(ja.getTeam());
             }
 
+            List<User> allUsers = userRepository.findAll();
+            Set<Long> existingJuryIds = juryMembers.stream().map(User::getId).collect(Collectors.toSet());
+            List<User> candidates = allUsers.stream()
+                    .filter(u -> !existingJuryIds.contains(u.getId()))
+                    .filter(u -> !teamMemberRepository.existsByTeamHackathonIdAndUserId(hId, u.getId()))
+                    .toList();
+
             model.addAttribute("juryMembers", juryMembers);
             model.addAttribute("juryRoles", juryRoles);
             model.addAttribute("teams", approvedTeams);
@@ -887,6 +1161,7 @@ public class AdminController {
             model.addAttribute("assignedCounts", assignedCounts);
             model.addAttribute("scoredCounts", scoredCounts);
             model.addAttribute("poolAssignments", poolAssignmentsMap);
+            model.addAttribute("candidates", candidates);
         }
         return "admin/jury";
     }
@@ -904,10 +1179,21 @@ public class AdminController {
     }
 
     @PostMapping("/jury/revoke")
-    public String revokeJury(@RequestParam Long userRoleId, @RequestParam Long hackathonId,
+    public String revokeJury(@RequestParam(required = false) Long userRoleId,
+                             @RequestParam(required = false) Long juryId,
+                             @RequestParam Long hackathonId,
                              Authentication auth, RedirectAttributes ra) {
         try {
-            userService.revokeRole(getAdmin(auth), userRoleId);
+            Long effectiveRoleId = userRoleId;
+            if (effectiveRoleId == null && juryId != null) {
+                effectiveRoleId = userRoleRepository.findByUserIdAndRoleAndHackathonId(juryId, Role.JURY, hackathonId)
+                        .map(UserRole::getId)
+                        .orElseThrow(() -> new IllegalArgumentException("Роль жюри не найдена"));
+            }
+            if (effectiveRoleId == null) {
+                throw new IllegalArgumentException("Не указан член жюри для отзыва роли");
+            }
+            userService.revokeRole(getAdmin(auth), effectiveRoleId);
             ra.addFlashAttribute("success", "Роль жюри отозвана");
         } catch (Exception ex) {
             ra.addFlashAttribute("error", ex.getMessage());
@@ -927,9 +1213,22 @@ public class AdminController {
         return "redirect:/admin/jury?hackathonId=" + hackathonId;
     }
 
+    @PostMapping("/jury/unassign-pool")
+    public String unassignJuryPool(@RequestParam Long hackathonId, @RequestParam Long teamId, @RequestParam Long juryId,
+                                   Authentication auth, RedirectAttributes ra) {
+        try {
+            assignmentService.unassignTeamFromJuryPool(getAdmin(auth), teamId, juryId);
+            ra.addFlashAttribute("success", "Команда убрана из пула жюри");
+        } catch (Exception ex) {
+            ra.addFlashAttribute("error", ex.getMessage());
+        }
+        return "redirect:/admin/jury?hackathonId=" + hackathonId;
+    }
+
     // А-10. Результаты и публикация
     @GetMapping("/results")
     public String results(@RequestParam(required = false) Long hackathonId,
+                          @RequestParam(required = false) String view,
                           @RequestParam(defaultValue = "summary") String mode,
                           Model model) {
         List<Hackathon> hackathons = hackathonService.getAllForAdmin();
@@ -937,17 +1236,23 @@ public class AdminController {
                 ? hackathons.stream().filter(h -> h.getId().equals(hackathonId)).findFirst().orElse(null)
                 : (hackathons.isEmpty() ? null : hackathons.get(0));
 
+        String effectiveMode = (view != null && !view.isBlank()) ? view : mode;
         model.addAttribute("hackathons", hackathons);
         model.addAttribute("selectedHackathon", selected);
-        model.addAttribute("mode", mode);
+        model.addAttribute("mode", effectiveMode);
+        model.addAttribute("viewMode", effectiveMode);
 
         if (selected != null) {
             List<TeamScoreResult> results = scoringService.calculateResults(selected.getId());
-            List<String> incompleteTeams = results.stream()
+            List<Team> incomplete = results.stream()
                     .filter(r -> !r.isFullyScored())
-                    .map(r -> r.getTeam().getName())
+                    .map(TeamScoreResult::getTeam)
+                    .toList();
+            List<String> incompleteTeams = incomplete.stream()
+                    .map(Team::getName)
                     .toList();
             model.addAttribute("results", results);
+            model.addAttribute("incomplete", incomplete);
             model.addAttribute("incompleteTeams", incompleteTeams);
             model.addAttribute("criteria", selected.getCriteria());
         }
@@ -966,10 +1271,13 @@ public class AdminController {
     }
 
     @PostMapping("/results/unpublish")
-    public String unpublishResults(@RequestParam Long hackathonId, @RequestParam String comment,
+    public String unpublishResults(@RequestParam Long hackathonId,
+                                   @RequestParam(required = false) String comment,
+                                   @RequestParam(required = false) String reason,
                                    Authentication auth, RedirectAttributes ra) {
         try {
-            scoringService.unpublishResults(getAdmin(auth), hackathonId, comment);
+            String effectiveComment = (comment != null && !comment.isBlank()) ? comment : reason;
+            scoringService.unpublishResults(getAdmin(auth), hackathonId, effectiveComment);
             ra.addFlashAttribute("success", "Результаты сняты с публикации");
         } catch (Exception ex) {
             ra.addFlashAttribute("error", ex.getMessage());
@@ -977,17 +1285,21 @@ public class AdminController {
         return "redirect:/admin/results?hackathonId=" + hackathonId;
     }
 
-    @PostMapping("/results/prize")
-    public String setPrize(@RequestParam Long hackathonId, @RequestParam Long teamId,
+    @PostMapping({"/results/prize", "/results/set-prize"})
+    public String setPrize(@RequestParam(required = false) Long hackathonId,
+                           @RequestParam Long teamId,
                            @RequestParam(required = false) String prizePlace,
+                           @RequestParam(required = false) String place,
                            Authentication auth, RedirectAttributes ra) {
+        Long effectiveHackathonId = hackathonId != null ? hackathonId : teamService.getById(teamId).getHackathon().getId();
         try {
-            scoringService.setPrizePlace(getAdmin(auth), teamId, prizePlace);
+            String effectivePlace = prizePlace != null ? prizePlace : place;
+            scoringService.setPrizePlace(getAdmin(auth), teamId, effectivePlace);
             ra.addFlashAttribute("success", "Призовое место обновлено");
         } catch (Exception ex) {
             ra.addFlashAttribute("error", ex.getMessage());
         }
-        return "redirect:/admin/results?hackathonId=" + hackathonId;
+        return "redirect:/admin/results?hackathonId=" + effectiveHackathonId;
     }
 
     @GetMapping("/results/export")
@@ -1149,7 +1461,12 @@ public class AdminController {
         long countInProgress = allTickets.stream().filter(t -> t.getStatus() == TicketStatus.IN_PROGRESS).count();
         long countClosed = allTickets.stream().filter(t -> t.getStatus() == TicketStatus.CLOSED).count();
 
+        List<User> admins = userRepository.findAll().stream()
+                .filter(u -> u.getRoles().stream().anyMatch(r -> r.getRole() == Role.ADMIN))
+                .toList();
+
         model.addAttribute("tickets", slice);
+        model.addAttribute("admins", admins);
         model.addAttribute("filterStatus", status);
         model.addAttribute("countNew", countNew);
         model.addAttribute("countInProgress", countInProgress);
@@ -1163,53 +1480,130 @@ public class AdminController {
     @PostMapping("/support/{id}/reply")
     public String replyTicket(@PathVariable Long id,
                               @RequestParam String reply,
-                              @RequestParam TicketStatus status,
+                              @RequestParam(value = "status", required = false) TicketStatus status,
+                              @RequestParam(value = "newStatus", required = false) TicketStatus newStatus,
                               Authentication auth,
                               RedirectAttributes ra) {
         SupportTicket ticket = supportTicketRepository.findById(id)
                 .orElseThrow(() -> new IllegalArgumentException("Обращение не найдено"));
         User admin = getAdmin(auth);
-        ticket.setReply(reply.trim());
-        ticket.setStatus(status);
+        TicketStatus effectiveStatus = status != null ? status : (newStatus != null ? newStatus : TicketStatus.IN_PROGRESS);
+        String cleanReply = reply != null ? reply.trim() : "";
+
+        if (!cleanReply.isEmpty()) {
+            SupportMessage msg = new SupportMessage();
+            msg.setTicket(ticket);
+            msg.setAuthor(admin);
+            msg.setFromAdmin(true);
+            msg.setBody(cleanReply);
+            msg.setCreatedAt(Instant.now());
+            supportMessageRepository.save(msg);
+            ticket.setReply(cleanReply);
+        }
+
+        ticket.setStatus(effectiveStatus);
         ticket.setAssignedTo(admin);
-        if (status == TicketStatus.CLOSED) {
-            ticket.setClosedAt(Instant.now());
+        ticket.setClosedAt(effectiveStatus == TicketStatus.CLOSED ? Instant.now() : null);
+        supportTicketRepository.save(ticket);
+
+        if (ticket.getUser() != null && !cleanReply.isEmpty()) {
+            notificationService.notify(ticket.getUser(), "SUPPORT_REPLY",
+                    "Ответ по обращению #" + ticket.getId() + ": " + ticket.getSubject(),
+                    cleanReply);
+        }
+        auditService.log(admin, "SUPPORT_REPLY", "ticket", id, null, effectiveStatus.name());
+        ra.addFlashAttribute("success", "Ответ отправлен");
+        return "redirect:/admin/support#ticket-" + id;
+    }
+
+    @PostMapping("/support/{id}/assign")
+    public String assignTicket(@PathVariable Long id,
+                               @RequestParam(required = false) Long adminId,
+                               Authentication auth,
+                               RedirectAttributes ra) {
+        SupportTicket ticket = supportTicketRepository.findById(id)
+                .orElseThrow(() -> new IllegalArgumentException("Обращение не найдено"));
+        User actor = getAdmin(auth);
+        User assignee = adminId != null ? userRepository.findById(adminId).orElse(null) : null;
+        ticket.setAssignedTo(assignee);
+        if (assignee != null && ticket.getStatus() == TicketStatus.NEW) {
+            ticket.setStatus(TicketStatus.IN_PROGRESS);
+        }
+        supportTicketRepository.save(ticket);
+        auditService.log(actor, "SUPPORT_ASSIGN", "ticket", id, null,
+                assignee != null ? assignee.getEmail() : "UNASSIGNED");
+        ra.addFlashAttribute("success", assignee != null
+                ? "Ответственный назначен: " + assignee.getFullName()
+                : "Ответственный снят");
+        return "redirect:/admin/support#ticket-" + id;
+    }
+
+    @PostMapping("/support/{id}/close")
+    public String closeTicket(@PathVariable Long id,
+                              Authentication auth,
+                              RedirectAttributes ra) {
+        SupportTicket ticket = supportTicketRepository.findById(id)
+                .orElseThrow(() -> new IllegalArgumentException("Обращение не найдено"));
+        User admin = getAdmin(auth);
+        ticket.setStatus(TicketStatus.CLOSED);
+        ticket.setClosedAt(Instant.now());
+        if (ticket.getAssignedTo() == null) {
+            ticket.setAssignedTo(admin);
         }
         supportTicketRepository.save(ticket);
         if (ticket.getUser() != null) {
-            notificationService.notify(ticket.getUser(), "SUPPORT_REPLY",
-                    "Ответ по обращению #" + ticket.getId() + ": " + ticket.getSubject(),
-                    reply.trim());
+            notificationService.notify(ticket.getUser(), "SUPPORT_CLOSED",
+                    "Обращение #" + ticket.getId() + " закрыто",
+                    "Администрация закрыла обращение «" + ticket.getSubject() + "».");
         }
-        auditService.log(admin, "SUPPORT_REPLY", "ticket", id, null, status.name());
-        ra.addFlashAttribute("success", "Ответ отправлен");
-        return "redirect:/admin/support";
+        auditService.log(admin, "SUPPORT_CLOSE", "ticket", id, null, "CLOSED");
+        ra.addFlashAttribute("success", "Обращение #" + id + " закрыто");
+        return "redirect:/admin/support#ticket-" + id;
     }
 
     // А-13. Настройки платформы
     @GetMapping("/settings")
     public String settings(Model model) {
+        String supportContacts = settingService.get(PlatformSettingService.KEY_SUPPORT_CONTACTS, "");
+        String institutionsList = settingService.get(PlatformSettingService.KEY_INSTITUTIONS, "");
         model.addAttribute("aboutText", settingService.get(PlatformSettingService.KEY_ABOUT, ""));
         model.addAttribute("partnersText", settingService.get(PlatformSettingService.KEY_PARTNERS, ""));
         model.addAttribute("faqText", settingService.get(PlatformSettingService.KEY_FAQ, ""));
-        model.addAttribute("supportContacts", settingService.get(PlatformSettingService.KEY_SUPPORT_CONTACTS, ""));
-        model.addAttribute("institutionsList", settingService.get(PlatformSettingService.KEY_INSTITUTIONS, ""));
+        model.addAttribute("supportContacts", supportContacts);
+        model.addAttribute("supportContactText", supportContacts);
+        model.addAttribute("institutionsList", institutionsList);
+        model.addAttribute("institutionsText", institutionsList);
         return "admin/settings";
     }
 
-    @PostMapping("/settings")
-    public String saveSettings(@RequestParam String aboutText,
-                               @RequestParam String partnersText,
-                               @RequestParam String faqText,
-                               @RequestParam String supportContacts,
-                               @RequestParam String institutionsList,
+    @PostMapping({"/settings", "/settings/save"})
+    public String saveSettings(@RequestParam(required = false) String aboutText,
+                               @RequestParam(required = false) String about,
+                               @RequestParam(required = false) String partnersText,
+                               @RequestParam(required = false) String partners,
+                               @RequestParam(required = false) String faqText,
+                               @RequestParam(required = false) String faq,
+                               @RequestParam(required = false) String supportContacts,
+                               @RequestParam(required = false) String supportContact,
+                               @RequestParam(required = false) String institutionsList,
+                               @RequestParam(required = false) String institutions,
                                Authentication auth,
                                RedirectAttributes ra) {
-        settingService.set(PlatformSettingService.KEY_ABOUT, aboutText);
-        settingService.set(PlatformSettingService.KEY_PARTNERS, partnersText);
-        settingService.set(PlatformSettingService.KEY_FAQ, faqText);
-        settingService.set(PlatformSettingService.KEY_SUPPORT_CONTACTS, supportContacts);
-        settingService.set(PlatformSettingService.KEY_INSTITUTIONS, institutionsList);
+        String effectiveAbout = aboutText != null ? aboutText : (about != null ? about : "");
+        String effectivePartners = partnersText != null ? partnersText : (partners != null ? partners : "");
+        String effectiveFaq = faqText != null ? faqText : (faq != null ? faq : "");
+        String effectiveSupport = supportContacts != null ? supportContacts : (supportContact != null ? supportContact : "");
+        String rawInstitutions = institutionsList != null ? institutionsList : (institutions != null ? institutions : "");
+        String normalizedInstitutions = Arrays.stream(rawInstitutions.split("\\r?\\n|\\|"))
+                .map(String::trim)
+                .filter(s -> !s.isEmpty())
+                .collect(Collectors.joining("|"));
+
+        settingService.set(PlatformSettingService.KEY_ABOUT, effectiveAbout);
+        settingService.set(PlatformSettingService.KEY_PARTNERS, effectivePartners);
+        settingService.set(PlatformSettingService.KEY_FAQ, effectiveFaq);
+        settingService.set(PlatformSettingService.KEY_SUPPORT_CONTACTS, effectiveSupport);
+        settingService.set(PlatformSettingService.KEY_INSTITUTIONS, normalizedInstitutions);
         auditService.log(getAdmin(auth), "SETTINGS_UPDATE", "platform", null, null, "Обновлены настройки платформы");
         ra.addFlashAttribute("success", "Настройки платформы сохранены");
         return "redirect:/admin/settings";

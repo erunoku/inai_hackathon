@@ -7,13 +7,13 @@
 
 <header th:replace="~{fragments/layout :: navbar}"></header>
 
-<div class="layout-container">
+<div class="admin-shell">
 
     <!-- ═══════════════════════════ SIDEBAR ═══════════════════════════ -->
     <aside th:replace="~{fragments/layout :: adminSidebar('settings')}"></aside>
 
     <!-- ════════════════════════ MAIN CONTENT ════════════════════════ -->
-    <main class="content-area">
+    <main class="admin-content">
 
         <!-- Page Header -->
         <div class="page-header">
@@ -224,30 +224,30 @@
         flex-wrap: wrap;
         gap: .375rem;
         margin-bottom: 1.25rem;
-        border-bottom: 2px solid var(--border, #e2e8f0);
+        border-bottom: 1px solid var(--border);
         padding-bottom: .75rem;
     }
 
     .settings-tab {
         background: none;
-        border: 1px solid var(--border, #e2e8f0);
+        border: 1px solid var(--border);
         border-radius: 6px 6px 0 0;
         padding: .5rem 1.1rem;
         font-size: .875rem;
         font-weight: 500;
         cursor: pointer;
-        color: var(--text-secondary, #64748b);
+        color: var(--muted);
         transition: background .15s, color .15s, border-color .15s;
     }
 
     .settings-tab:hover {
-        background: var(--surface-hover, #f1f5f9);
-        color: var(--text-primary, #0f172a);
+        background: var(--surface-hover);
+        color: var(--text);
     }
 
     .settings-tab.active {
-        background: var(--primary, #2563eb);
-        border-color: var(--primary, #2563eb);
+        background: var(--primary);
+        border-color: var(--primary);
         color: #fff;
     }
 
@@ -268,7 +268,7 @@
         gap: .5rem;
         margin-bottom: 1rem;
         padding-bottom: .75rem;
-        border-bottom: 1px solid var(--border, #e2e8f0);
+        border-bottom: 1px solid var(--border);
     }
 
     .card-title {
@@ -287,21 +287,21 @@
         font-weight: 600;
         display: block;
         margin-bottom: .4rem;
-        color: var(--text-primary, #0f172a);
+        color: var(--text);
     }
 
     .form-hint {
         display: block;
         margin-top: .35rem;
         font-size: .8rem;
-        color: var(--text-secondary, #64748b);
+        color: var(--muted);
     }
 
     /* Institutions live preview */
     .institutions-preview {
         margin-top: 1rem;
-        background: var(--surface-alt, #f8fafc);
-        border: 1px dashed var(--border, #e2e8f0);
+        background: var(--bg-elevated);
+        border: 1px dashed var(--border);
         border-radius: 8px;
         padding: .75rem 1rem;
     }
@@ -310,7 +310,7 @@
         margin: 0;
         padding-left: 1.25rem;
         font-size: .875rem;
-        color: var(--text-primary, #0f172a);
+        color: var(--text);
         columns: 2;
         column-gap: 1.5rem;
         list-style: disc;
@@ -324,7 +324,7 @@
         align-items: center;
         gap: .75rem;
         padding-top: 1.25rem;
-        border-top: 2px solid var(--border, #e2e8f0);
+        border-top: 1px solid var(--border);
         margin-top: 1rem;
     }
 

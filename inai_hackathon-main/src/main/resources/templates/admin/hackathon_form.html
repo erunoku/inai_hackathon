@@ -9,24 +9,86 @@
         <div th:replace="~{fragments/layout :: alerts}"></div>
         <h1 th:text="${hackathon.id == null ? 'Создание хакатона' : 'Редактирование: ' + hackathon.title}"></h1>
 
-        <form method="post" th:action="@{/admin/hackathons/save}" class="card">
+        <form method="post" th:action="@{/admin/hackathons/save}" enctype="multipart/form-data" class="card">
             <input type="hidden" name="id" th:value="${hackathon.id}">
 
             <div class="form-group">
                 <label>Название *</label>
-                <input type="text" name="title" class="form-control" th:value="${hackathon.title}" required maxlength="200">
+                <input type="text" id="titleInput" name="title" class="form-control" th:value="${hackathon.title}" required maxlength="200">
             </div>
             <div class="form-group">
                 <label>Краткое описание (до 300 символов) *</label>
-                <input type="text" name="shortDescription" class="form-control" th:value="${hackathon.shortDescription}" required maxlength="300">
+                <input type="text" id="shortDescInput" name="shortDescription" class="form-control" th:value="${hackathon.shortDescription}" required maxlength="300">
             </div>
             <div class="form-group">
                 <label>Полный текст условий задачи *</label>
                 <textarea name="taskText" class="form-control" rows="5" required th:text="${hackathon.taskText}"></textarea>
             </div>
-            <div class="form-group">
-                <label>URL баннера (необязательно)</label>
-                <input type="text" name="bannerUrl" class="form-control" th:value="${hackathon.bannerUrl}">
+
+            <div class="banner-editor-box">
+                <h3 style="margin-top:0;">🎨 Баннер хакатона (главная страница)</h3>
+                <div id="bannerPreviewCard" class="banner-preview-box">
+                    <div class="banner-preview-img-wrap" id="bannerPreviewImgWrap"
+                         th:style="${hackathon.bannerUrl == null or hackathon.bannerUrl.isBlank()} ? 'display:none;' : ''">
+                        <img id="bannerPreviewImg"
+                             th:src="${hackathon.bannerUrl != null and !hackathon.bannerUrl.isBlank() ? hackathon.bannerUrl : ''}"
+                             alt="Предпросмотр баннера">
+                    </div>
+                    <div class="banner-preview-content">
+                        <span id="previewBadge" class="badge badge-info" th:text="${hackathon.displayBannerBadge}">FIN-FUTURE 2026</span>
+                        <div id="previewTitle" style="font-size:1.15rem;font-weight:800;margin-top:0.35rem;color:#fff;"
+                             th:text="${hackathon.title != null and !hackathon.title.isBlank() ? hackathon.title : 'Название нового хакатона'}">Название</div>
+                        <div id="previewDesc" style="font-size:0.86rem;color:var(--muted);margin-top:0.2rem;"
+                             th:text="${hackathon.shortDescription != null and !hackathon.shortDescription.isBlank() ? hackathon.shortDescription : 'Краткое описание на главном баннере'}">Описание</div>
+                    </div>
+                </div>
+
+                <div class="grid grid-2" style="margin-top:0.85rem;">
+                    <div class="form-group" style="margin-bottom:0.5rem;">
+                        <label for="bannerFileInput">Загрузить изображение баннера (PNG/JPG/WEBP/GIF до 2 МБ)</label>
+                        <input id="bannerFileInput" type="file" name="bannerFile"
+                               accept="image/png,image/jpeg,image/webp,image/gif" class="form-control">
+                    </div>
+                    <div class="form-group" style="margin-bottom:0.5rem;">
+                        <label for="bannerUrlInput">Или URL изображения баннера</label>
+                        <input id="bannerUrlInput" type="text" name="bannerUrl" class="form-control"
+                               th:value="${hackathon.bannerUrl}" placeholder="https://... или /uploads/banners/...">
+                    </div>
+                </div>
+
+                <div th:if="${hackathon.bannerUrl != null and !hackathon.bannerUrl.isBlank()}" style="margin-bottom:0.75rem;">
+                    <label style="display:inline-flex;align-items:center;gap:0.45rem;font-weight:500;">
+                        <input type="checkbox" name="clearBanner" value="true"> Удалить текущее изображение баннера
+                    </label>
+                </div>
+
+                <div class="grid grid-2">
+                    <div class="form-group">
+                        <label for="bannerBadgeInput">Плашка / серия на баннере</label>
+                        <input id="bannerBadgeInput" type="text" name="bannerBadge" class="form-control"
+                               th:value="${hackathon.bannerBadge}" placeholder="FIN-FUTURE 2026" maxlength="80">
+                    </div>
+                    <div class="form-group">
+                        <label>Место проведения</label>
+                        <input type="text" name="bannerLocation" class="form-control"
+                               th:value="${hackathon.bannerLocation}" placeholder="INAI.KG · Бишкек" maxlength="120">
+                    </div>
+                    <div class="form-group">
+                        <label>Тема (правая карточка)</label>
+                        <input type="text" name="bannerTheme" class="form-control"
+                               th:value="${hackathon.bannerTheme}" placeholder="ИИ в финансах" maxlength="120">
+                    </div>
+                    <div class="form-group">
+                        <label>Участники (правая карточка)</label>
+                        <input type="text" name="bannerAudience" class="form-control"
+                               th:value="${hackathon.bannerAudience}" placeholder="8–11 кл. и 1–2 к." maxlength="120">
+                    </div>
+                    <div class="form-group">
+                        <label>Организатор (правая карточка)</label>
+                        <input type="text" name="bannerOrganizer" class="form-control"
+                               th:value="${hackathon.bannerOrganizer}" placeholder="INAI.KG" maxlength="120">
+                    </div>
+                </div>
             </div>
 
             <h3>Сроки этапов (Asia/Bishkek)</h3>
@@ -113,6 +175,55 @@
         updateWeightSum();
     }
     updateWeightSum();
+    (function () {
+        const fileIn = document.getElementById('bannerFileInput');
+        const urlIn = document.getElementById('bannerUrlInput');
+        const imgWrap = document.getElementById('bannerPreviewImgWrap');
+        const imgEl = document.getElementById('bannerPreviewImg');
+        const badgeIn = document.getElementById('bannerBadgeInput');
+        const titleIn = document.getElementById('titleInput');
+        const descIn = document.getElementById('shortDescInput');
+
+        function setImg(src) {
+            if (!imgWrap || !imgEl) return;
+            if (src && src.trim()) {
+                imgEl.src = src.trim();
+                imgWrap.style.display = '';
+            } else {
+                imgEl.removeAttribute('src');
+                imgWrap.style.display = 'none';
+            }
+        }
+        if (fileIn) {
+            fileIn.addEventListener('change', function () {
+                const file = fileIn.files && fileIn.files[0];
+                if (file) {
+                    setImg(URL.createObjectURL(file));
+                }
+            });
+        }
+        if (urlIn) {
+            urlIn.addEventListener('input', function () { setImg(urlIn.value); });
+        }
+        if (badgeIn) {
+            badgeIn.addEventListener('input', function () {
+                const el = document.getElementById('previewBadge');
+                if (el) el.textContent = badgeIn.value.trim() || 'FIN-FUTURE 2026';
+            });
+        }
+        if (titleIn) {
+            titleIn.addEventListener('input', function () {
+                const el = document.getElementById('previewTitle');
+                if (el) el.textContent = titleIn.value.trim() || 'Название нового хакатона';
+            });
+        }
+        if (descIn) {
+            descIn.addEventListener('input', function () {
+                const el = document.getElementById('previewDesc');
+                if (el) el.textContent = descIn.value.trim() || 'Краткое описание на главном баннере';
+            });
+        }
+    })();
 </script>
 </body>
 </html>

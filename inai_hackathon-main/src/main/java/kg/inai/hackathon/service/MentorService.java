@@ -60,6 +60,9 @@ public class MentorService {
         if (Instant.now().isAfter(hackathon.getMentorDeadline())) {
             throw new IllegalStateException("Дедлайн работы менторов прошёл; решения заблокированы");
         }
+        if (team.getStatus() == TeamStatus.DRAFT) {
+            throw new IllegalStateException("Команда ещё не отправила работу; решение по отсеву доступно после подачи проекта");
+        }
 
         String trimmedComment = comment != null ? comment.trim() : "";
         if (decision == Decision.REJECT && trimmedComment.length() < 30) {
