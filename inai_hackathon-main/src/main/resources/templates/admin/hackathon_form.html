@@ -5,7 +5,7 @@
 <div th:replace="~{fragments/layout :: navbar}"></div>
 <div class="admin-shell">
     <aside th:replace="~{fragments/layout :: adminSidebar('hackathons')}"></aside>
-    <main class="admin-content">
+    <main id="main-content" tabindex="-1" class="admin-content">
         <div th:replace="~{fragments/layout :: alerts}"></div>
         <h1 th:text="${hackathon.id == null ? 'Создание хакатона' : 'Редактирование: ' + hackathon.title}"></h1>
 
@@ -127,18 +127,26 @@
             </div>
 
             <h3>Критерии оценки (сумма весов должна быть 100%)</h3>
-            <div id="criteriaList">
-                <div class="grid grid-4 crit-row" th:each="c : ${hackathon.criteria}" style="margin-bottom:0.5rem;align-items:end;">
-                    <div><label>Название</label><input type="text" name="critName" class="form-control" th:value="${c.name}" required></div>
-                    <div><label>Описание</label><input type="text" name="critDesc" class="form-control" th:value="${c.description}"></div>
-                    <div><label>Вес (%)</label><input type="number" name="critWeight" class="form-control crit-weight" th:value="${c.weight}" min="1" max="100" oninput="updateWeightSum()" required></div>
-                    <div style="display:flex;gap:0.4rem;align-items:end;">
-                        <div style="flex:1;"><label>Макс. балл</label><input type="number" name="critMax" class="form-control" th:value="${c.maxScore}" min="1" required></div>
-                        <button type="button" class="btn btn-sm btn-danger" onclick="this.closest('.crit-row').remove();updateWeightSum();">Удалить</button>
+            <div class="crit-table">
+                <div class="crit-head">
+                    <span>Название</span>
+                    <span>Описание</span>
+                    <span>Вес (%)</span>
+                    <span>Макс. балл</span>
+                    <span class="sr-only">Удалить</span>
+                </div>
+                <div id="criteriaList" class="crit-table">
+                    <div class="crit-row" th:each="c : ${hackathon.criteria}">
+                        <div class="crit-name-cell"><input type="text" name="critName" class="form-control" th:value="${c.name}" aria-label="Название критерия" required></div>
+                        <div><input type="text" name="critDesc" class="form-control" th:value="${c.description}" aria-label="Описание критерия"></div>
+                        <div><input type="number" name="critWeight" class="form-control crit-weight" th:value="${c.weight}" min="1" max="100" aria-label="Вес критерия в процентах" oninput="updateWeightSum()" required></div>
+                        <div><input type="number" name="critMax" class="form-control" th:value="${c.maxScore}" min="1" aria-label="Максимальный балл" required></div>
+                        <button type="button" class="crit-del" title="Удалить критерий" aria-label="Удалить критерий"
+                                onclick="this.closest('.crit-row').remove();updateWeightSum();">&times;</button>
                     </div>
                 </div>
             </div>
-            <div style="display:flex;justify-content:space-between;align-items:center;margin:0.75rem 0 1.25rem 0;">
+            <div class="crit-foot">
                 <button type="button" class="btn btn-sm btn-outline" onclick="addCriterion()">+ Добавить критерий</button>
                 <strong>Сумма весов: <span id="weightSum">100</span>%</strong>
             </div>
@@ -161,16 +169,13 @@
     }
     function addCriterion() {
         const div = document.createElement('div');
-        div.className = 'grid grid-4 crit-row';
-        div.style = 'margin-bottom:0.5rem;align-items:end;';
+        div.className = 'crit-row';
         div.innerHTML = `
-            <div><label>Название</label><input type="text" name="critName" class="form-control" required></div>
-            <div><label>Описание</label><input type="text" name="critDesc" class="form-control"></div>
-            <div><label>Вес (%)</label><input type="number" name="critWeight" class="form-control crit-weight" value="10" min="1" max="100" oninput="updateWeightSum()" required></div>
-            <div style="display:flex;gap:0.4rem;align-items:end;">
-                <div style="flex:1;"><label>Макс. балл</label><input type="number" name="critMax" class="form-control" value="10" min="1" required></div>
-                <button type="button" class="btn btn-sm btn-danger" onclick="this.closest('.crit-row').remove();updateWeightSum();">Удалить</button>
-            </div>`;
+            <div class="crit-name-cell"><input type="text" name="critName" class="form-control" aria-label="Название критерия" required></div>
+            <div><input type="text" name="critDesc" class="form-control" aria-label="Описание критерия"></div>
+            <div><input type="number" name="critWeight" class="form-control crit-weight" value="10" min="1" max="100" aria-label="Вес критерия в процентах" oninput="updateWeightSum()" required></div>
+            <div><input type="number" name="critMax" class="form-control" value="10" min="1" aria-label="Максимальный балл" required></div>
+            <button type="button" class="crit-del" title="Удалить критерий" aria-label="Удалить критерий" onclick="this.closest('.crit-row').remove();updateWeightSum();">&times;</button>`;
         document.getElementById('criteriaList').appendChild(div);
         updateWeightSum();
     }

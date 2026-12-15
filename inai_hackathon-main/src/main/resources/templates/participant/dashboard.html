@@ -3,7 +3,7 @@
 <head th:replace="~{fragments/layout :: head('Кабинет участника')}"></head>
 <body>
 <div th:replace="~{fragments/layout :: navbar}"></div>
-<main class="container">
+<main id="main-content" tabindex="-1" class="container">
     <div th:replace="~{fragments/layout :: alerts}"></div>
 
     <div class="grid grid-2">
@@ -22,7 +22,7 @@
                 <a th:if="${#lists.isEmpty(myTeams)}" th:href="@{/teams/create}" class="btn btn-primary">СОЗДАТЬ КОМАНДУ</a>
                 <a th:if="${#lists.isEmpty(myTeams)}" th:href="@{/teams/join}" class="btn btn-outline">ПРИСОЕДИНИТЬСЯ К КОМАНДЕ</a>
                 <a th:if="${!#lists.isEmpty(myTeams)}" th:href="@{/teams/{id}(id=${myTeams[0].id})}" class="btn btn-primary">Моя команда</a>
-                <a th:href="@{/leaderboard}" class="btn btn-outline">LEADERBOARD</a>
+                <a th:href="@{/leaderboard}" class="btn btn-outline">Лидерборд</a>
             </div>
         </div>
     </div>
@@ -40,6 +40,7 @@
         </div>
     </div>
 </main>
+<div th:replace="~{fragments/layout :: footer}"></div>
 <div th:replace="~{fragments/layout :: floatingSupport}"></div>
 <script>
     const el = document.getElementById('countdown');

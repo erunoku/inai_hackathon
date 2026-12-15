@@ -5,7 +5,7 @@
 <div th:replace="~{fragments/layout :: navbar}"></div>
 <div class="admin-shell">
     <aside th:replace="~{fragments/layout :: adminSidebar('results')}"></aside>
-    <main class="admin-content">
+    <main id="main-content" tabindex="-1" class="admin-content">
         <div th:replace="~{fragments/layout :: alerts}"></div>
 
         <!-- ══════════════════════════════════════════════════════

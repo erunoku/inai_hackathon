@@ -3,10 +3,29 @@
 <head th:replace="~{fragments/layout :: head('Вопросы (FAQ)')}"></head>
 <body>
 <div th:replace="~{fragments/layout :: navbar}"></div>
-<main class="container">
-    <div class="card">
-        <h1 class="card-title">Часто задаваемые вопросы (FAQ)</h1>
-        <p style="white-space:pre-wrap;" th:text="${faqText}"></p>
+<main id="main-content" tabindex="-1" class="container">
+    <div class="page-head">
+        <h1>Часто задаваемые вопросы</h1>
+        <p>Если ответа на ваш вопрос здесь нет — напишите в техподдержку, отвечаем в рабочие часы.</p>
+    </div>
+
+    <div class="card prose-card">
+        <p class="prose-text" th:text="${faqText}"></p>
+    </div>
+
+    <div class="page-links">
+        <a th:href="@{/support}" class="page-link-card">
+            <strong>Задать свой вопрос</strong>
+            <span>Обращение в техподдержку платформы</span>
+        </a>
+        <a th:href="@{/}" class="page-link-card">
+            <strong>Условия хакатона</strong>
+            <span>Задание, сроки этапов и критерии оценки</span>
+        </a>
+        <a th:href="@{/about}" class="page-link-card">
+            <strong>О нас</strong>
+            <span>Кто проводит хакатоны и для кого они сделаны</span>
+        </a>
     </div>
 </main>
 <div th:replace="~{fragments/layout :: footer}"></div>

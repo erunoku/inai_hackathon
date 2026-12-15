@@ -3,7 +3,7 @@
 <head th:replace="~{fragments/layout :: head('Профиль ментора')}"></head>
 <body>
 <div th:replace="~{fragments/layout :: navbar}"></div>
-<main class="container" style="max-width:760px;">
+<main id="main-content" tabindex="-1" class="container" style="max-width:760px;">
     <div class="card">
         <h1 class="card-title">Профиль ментора</h1>
         <p><strong th:text="${mentor.fullName}"></strong> (<span th:text="${mentor.email}"></span>)</p>
@@ -22,5 +22,6 @@
         <a th:href="@{/mentor/room}" class="btn btn-primary">В комнату ментора</a>
     </div>
 </main>
+<div th:replace="~{fragments/layout :: footer}"></div>
 </body>
 </html>

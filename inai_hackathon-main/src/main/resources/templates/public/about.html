@@ -3,10 +3,33 @@
 <head th:replace="~{fragments/layout :: head('О нас')}"></head>
 <body>
 <div th:replace="~{fragments/layout :: navbar}"></div>
-<main class="container">
-    <div class="card">
-        <h1 class="card-title">О нас</h1>
-        <p style="white-space:pre-wrap;" th:text="${aboutText}"></p>
+<main id="main-content" tabindex="-1" class="container">
+    <div class="page-head">
+        <h1>О нас</h1>
+        <p>Кто проводит хакатоны FIN-FUTURE и для кого они сделаны.</p>
+    </div>
+
+    <div class="card prose-card">
+        <p class="prose-text" th:text="${aboutText}"></p>
+    </div>
+
+    <div class="page-links">
+        <a th:href="@{/}" class="page-link-card">
+            <strong>Актуальный хакатон</strong>
+            <span>Тема, сроки, критерии оценки и условия участия</span>
+        </a>
+        <a th:href="@{/partners}" class="page-link-card">
+            <strong>Партнёры</strong>
+            <span>Организации, которые поддерживают хакатон</span>
+        </a>
+        <a th:href="@{/faq}" class="page-link-card">
+            <strong>Вопросы и ответы</strong>
+            <span>Как собрать команду, что сдавать и как оценивают работы</span>
+        </a>
+        <a th:href="@{/leaderboard}" class="page-link-card">
+            <strong>Лидерборд</strong>
+            <span>Результаты прошедших и текущих соревнований</span>
+        </a>
     </div>
 </main>
 <div th:replace="~{fragments/layout :: footer}"></div>

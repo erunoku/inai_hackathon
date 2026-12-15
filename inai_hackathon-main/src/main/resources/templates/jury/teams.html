@@ -3,7 +3,7 @@
 <head th:replace="~{fragments/layout :: head('Команды на оценку (Жюри)')}"></head>
 <body>
 <div th:replace="~{fragments/layout :: navbar}"></div>
-<main class="container">
+<main id="main-content" tabindex="-1" class="container">
     <div th:replace="~{fragments/layout :: alerts}"></div>
 
     <div class="card">
@@ -36,7 +36,20 @@
     </div>
 
     <div class="card">
-        <div th:if="${teams.isEmpty()}" style="color:var(--muted);">Нет допущенных команд для оценки.</div>
+        <div th:if="${teams.isEmpty()}" class="empty-state">
+            <div class="empty-state-icon" aria-hidden="true">🔍</div>
+            <p class="empty-state-title" th:text="${totalCount > 0} ? 'В этом фильтре команд нет' : 'Допущенных команд пока нет'">Команд нет</p>
+            <p class="empty-state-text" th:if="${totalCount > 0}">
+                Всего к оценке допущено <span th:text="${totalCount}">0</span> команд(ы), но под выбранный
+                фильтр не подходит ни одна.
+            </p>
+            <p class="empty-state-text" th:if="${totalCount == 0}">
+                Команды появятся здесь после того, как менторы допустят их к оценке.
+            </p>
+            <div class="empty-state-actions" th:if="${totalCount > 0}">
+                <a th:href="@{/jury/teams(filter='all')}" class="btn btn-sm btn-primary">Показать все команды</a>
+            </div>
+        </div>
         <div class="table-wrap" th:if="${!teams.isEmpty()}">
             <table>
                 <thead>
@@ -68,5 +81,6 @@
         </div>
     </div>
 </main>
+<div th:replace="~{fragments/layout :: footer}"></div>
 </body>
 </html>

@@ -3,7 +3,7 @@
 <head th:replace="~{fragments/layout :: head('Комната ментора')}"></head>
 <body>
 <div th:replace="~{fragments/layout :: navbar}"></div>
-<main class="container">
+<main id="main-content" tabindex="-1" class="container">
     <div th:replace="~{fragments/layout :: alerts}"></div>
 
     <div class="card">
@@ -55,6 +55,21 @@
         Администратор пока не назначил вам команды.
     </div>
 
+    <div class="card" th:if="${totalCount > 0 and teams.isEmpty()}">
+        <div class="empty-state">
+            <div class="empty-state-icon" aria-hidden="true">🔍</div>
+            <p class="empty-state-title">В этом фильтре команд нет</p>
+            <p class="empty-state-text">
+                Всего вам назначено <span th:text="${totalCount}">0</span> команд(ы), но ни одна не подходит
+                под выбранный фильтр. Выберите другой или посмотрите все сразу.
+            </p>
+            <div class="empty-state-actions">
+                <a th:href="@{/mentor/room(filter='all', sort=${sort})}" class="btn btn-sm btn-primary">Показать все команды</a>
+                <a th:href="@{/mentor/room(filter='unreviewed', sort=${sort})}" class="btn btn-sm btn-outline">Только непроверенные</a>
+            </div>
+        </div>
+    </div>
+
     <div class="card" th:if="${!teams.isEmpty()}">
         <div class="table-wrap">
             <table>
@@ -94,5 +109,6 @@
         </div>
     </div>
 </main>
+<div th:replace="~{fragments/layout :: footer}"></div>
 </body>
 </html>

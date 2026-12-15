@@ -3,7 +3,7 @@
 <head th:replace="~{fragments/layout :: head('Карточка команды (Ментор)')}"></head>
 <body>
 <div th:replace="~{fragments/layout :: navbar}"></div>
-<main class="container">
+<main id="main-content" tabindex="-1" class="container">
     <div th:replace="~{fragments/layout :: alerts}"></div>
 
     <div style="margin-bottom:1rem;display:flex;justify-content:space-between;align-items:center;gap:0.75rem;flex-wrap:wrap;">
@@ -123,5 +123,6 @@
         </div>
     </div>
 </main>
+<div th:replace="~{fragments/layout :: footer}"></div>
 </body>
 </html>

@@ -3,7 +3,7 @@
 <head th:replace="~{fragments/layout :: head('Вход')}"></head>
 <body>
 <div th:replace="~{fragments/layout :: navbar}"></div>
-<main class="container" style="max-width:480px;">
+<main id="main-content" tabindex="-1" class="container" style="max-width:480px;">
     <div th:replace="~{fragments/layout :: alerts}"></div>
     <div class="card">
         <span class="badge badge-info" style="margin-bottom:0.65rem;">FIN-FUTURE 2026</span>
@@ -25,28 +25,84 @@
         </div>
     </div>
 
-    <details class="card" style="font-size:0.85rem;" open>
-        <summary style="cursor:pointer;font-weight:600;color:#fff;">Демо-аккаунты прототипа</summary>
-        <ul style="margin:0.75rem 0 0 1.2rem;padding:0;color:var(--muted);display:flex;flex-direction:column;gap:0.4rem;">
-            <li>
-                <strong style="color:var(--text);">Администратор (2FA):</strong>
-                <code>admin@hackaton.kg</code> / <code>Admin123</code>
-                <button type="button" class="btn btn-sm btn-outline" style="padding:0.15rem 0.45rem;font-size:0.75rem;margin-left:0.35rem;" onclick="fillDemo('admin@hackaton.kg','Admin123')">Подставить</button>
-                <div style="margin-top:0.2rem;">
-                    также <code>admin@hackathon.kg</code> / <code>Admin123</code>
-                    <button type="button" class="btn btn-sm btn-outline" style="padding:0.15rem 0.45rem;font-size:0.75rem;margin-left:0.25rem;" onclick="fillDemo('admin@hackathon.kg','Admin123')">Подставить</button>
-                    или <code>admin@inai.kg</code> / <code>admin123</code>
-                    <button type="button" class="btn btn-sm btn-outline" style="padding:0.15rem 0.45rem;font-size:0.75rem;margin-left:0.25rem;" onclick="fillDemo('admin@inai.kg','admin123')">Подставить</button>
+    <details class="card demo-accounts" open>
+        <summary class="demo-summary">Демо-аккаунты прототипа</summary>
+        <div class="demo-list">
+            <div class="demo-row">
+                <div class="demo-who">
+                    <span class="demo-name">Администратор</span><span class="badge badge-warning demo-tag">2FA</span>
+                    <span class="demo-creds">admin@hackaton.kg · Admin123</span>
                 </div>
-            </li>
-            <li><strong style="color:var(--text);">Ментор 1 (2FA):</strong> mentor1@hackaton.kg / Mentor123 <button type="button" class="btn btn-sm btn-outline" style="padding:0.15rem 0.45rem;font-size:0.75rem;margin-left:0.35rem;" onclick="fillDemo('mentor1@hackaton.kg','Mentor123')">Подставить</button></li>
-            <li><strong style="color:var(--text);">Жюри 1 (2FA):</strong> jury1@hackaton.kg / Jury123 <button type="button" class="btn btn-sm btn-outline" style="padding:0.15rem 0.45rem;font-size:0.75rem;margin-left:0.35rem;" onclick="fillDemo('jury1@hackaton.kg','Jury123')">Подставить</button></li>
-            <li><strong style="color:var(--text);">Тимлид 1 (NeuralKG, одобрен):</strong> lead1@hackaton.kg / User1234 <button type="button" class="btn btn-sm btn-outline" style="padding:0.15rem 0.45rem;font-size:0.75rem;margin-left:0.35rem;" onclick="fillDemo('lead1@hackaton.kg','User1234')">Подставить</button></li>
-            <li><strong style="color:var(--text);">Тимлид 2 (FinFlow, на проверке):</strong> lead2@hackaton.kg / User1234 <button type="button" class="btn btn-sm btn-outline" style="padding:0.15rem 0.45rem;font-size:0.75rem;margin-left:0.35rem;" onclick="fillDemo('lead2@hackaton.kg','User1234')">Подставить</button></li>
-            <li><strong style="color:var(--text);">Тимлид 3 (EduBot, подан):</strong> lead3@hackaton.kg / User1234 <button type="button" class="btn btn-sm btn-outline" style="padding:0.15rem 0.45rem;font-size:0.75rem;margin-left:0.35rem;" onclick="fillDemo('lead3@hackaton.kg','User1234')">Подставить</button></li>
-            <li><strong style="color:var(--text);">Тимлид 4 (GreenTech, черновик):</strong> lead4@hackaton.kg / User1234 <button type="button" class="btn btn-sm btn-outline" style="padding:0.15rem 0.45rem;font-size:0.75rem;margin-left:0.35rem;" onclick="fillDemo('lead4@hackaton.kg','User1234')">Подставить</button></li>
-        </ul>
-        <p style="margin-top:0.6rem;color:var(--muted);font-size:0.8rem;">* Для ролей Администратор, Ментор и Жюри при входе открывается страница 2FA с подсказкой кода подтверждения для быстрого тестирования прототипа.</p>
+                <button type="button" class="btn btn-sm btn-outline"
+                        onclick="fillDemo('admin@hackaton.kg','Admin123')">Подставить</button>
+            </div>
+            <div class="demo-row">
+                <div class="demo-who">
+                    <span class="demo-name">Администратор</span><span class="badge badge-warning demo-tag">2FA</span>
+                    <span class="demo-creds">admin@hackathon.kg · Admin123</span>
+                </div>
+                <button type="button" class="btn btn-sm btn-outline"
+                        onclick="fillDemo('admin@hackathon.kg','Admin123')">Подставить</button>
+            </div>
+            <div class="demo-row">
+                <div class="demo-who">
+                    <span class="demo-name">Администратор</span><span class="badge badge-warning demo-tag">2FA</span>
+                    <span class="demo-creds">admin@inai.kg · admin123</span>
+                </div>
+                <button type="button" class="btn btn-sm btn-outline"
+                        onclick="fillDemo('admin@inai.kg','admin123')">Подставить</button>
+            </div>
+            <div class="demo-row">
+                <div class="demo-who">
+                    <span class="demo-name">Ментор 1</span><span class="badge badge-warning demo-tag">2FA</span>
+                    <span class="demo-creds">mentor1@hackaton.kg · Mentor123</span>
+                </div>
+                <button type="button" class="btn btn-sm btn-outline"
+                        onclick="fillDemo('mentor1@hackaton.kg','Mentor123')">Подставить</button>
+            </div>
+            <div class="demo-row">
+                <div class="demo-who">
+                    <span class="demo-name">Жюри 1</span><span class="badge badge-warning demo-tag">2FA</span>
+                    <span class="demo-creds">jury1@hackaton.kg · Jury123</span>
+                </div>
+                <button type="button" class="btn btn-sm btn-outline"
+                        onclick="fillDemo('jury1@hackaton.kg','Jury123')">Подставить</button>
+            </div>
+            <div class="demo-row">
+                <div class="demo-who">
+                    <span class="demo-name">Тимлид 1 · NeuralKG, одобрен</span>
+                    <span class="demo-creds">lead1@hackaton.kg · User1234</span>
+                </div>
+                <button type="button" class="btn btn-sm btn-outline"
+                        onclick="fillDemo('lead1@hackaton.kg','User1234')">Подставить</button>
+            </div>
+            <div class="demo-row">
+                <div class="demo-who">
+                    <span class="demo-name">Тимлид 2 · FinFlow, на проверке</span>
+                    <span class="demo-creds">lead2@hackaton.kg · User1234</span>
+                </div>
+                <button type="button" class="btn btn-sm btn-outline"
+                        onclick="fillDemo('lead2@hackaton.kg','User1234')">Подставить</button>
+            </div>
+            <div class="demo-row">
+                <div class="demo-who">
+                    <span class="demo-name">Тимлид 3 · EduBot, подан</span>
+                    <span class="demo-creds">lead3@hackaton.kg · User1234</span>
+                </div>
+                <button type="button" class="btn btn-sm btn-outline"
+                        onclick="fillDemo('lead3@hackaton.kg','User1234')">Подставить</button>
+            </div>
+            <div class="demo-row">
+                <div class="demo-who">
+                    <span class="demo-name">Тимлид 4 · GreenTech, черновик</span>
+                    <span class="demo-creds">lead4@hackaton.kg · User1234</span>
+                </div>
+                <button type="button" class="btn btn-sm btn-outline"
+                        onclick="fillDemo('lead4@hackaton.kg','User1234')">Подставить</button>
+            </div>
+        </div>
+        <p class="demo-note">Для ролей Администратор, Ментор и Жюри после входа открывается
+            страница подтверждения 2FA — код показан прямо на ней, чтобы прототип можно было проверить без почты.</p>
     </details>
 </main>
 <script>

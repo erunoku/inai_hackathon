@@ -3,10 +3,29 @@
 <head th:replace="~{fragments/layout :: head('Партнёры')}"></head>
 <body>
 <div th:replace="~{fragments/layout :: navbar}"></div>
-<main class="container">
-    <div class="card">
-        <h1 class="card-title">Партнёры</h1>
-        <p style="white-space:pre-wrap;" th:text="${partnersText}"></p>
+<main id="main-content" tabindex="-1" class="container">
+    <div class="page-head">
+        <h1>Партнёры</h1>
+        <p>Организации и компании, которые поддерживают хакатоны платформы.</p>
+    </div>
+
+    <div class="card prose-card">
+        <p class="prose-text" th:text="${partnersText}"></p>
+    </div>
+
+    <div class="page-links">
+        <a th:href="@{/}" class="page-link-card">
+            <strong>Актуальный хакатон</strong>
+            <span>Тема, сроки и критерии оценки</span>
+        </a>
+        <a th:href="@{/about}" class="page-link-card">
+            <strong>О нас</strong>
+            <span>Кто проводит хакатоны и для кого они сделаны</span>
+        </a>
+        <a th:href="@{/support}" class="page-link-card">
+            <strong>Стать партнёром</strong>
+            <span>Напишите в техподдержку — ответим и обсудим условия</span>
+        </a>
     </div>
 </main>
 <div th:replace="~{fragments/layout :: footer}"></div>

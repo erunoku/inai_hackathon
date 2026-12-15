@@ -13,6 +13,9 @@
 <header th:fragment="navbar" class="topbar"
         th:with="isAdminUser=${userRolesSet != null and userRolesSet.contains(T(kg.inai.hackathon.entity.enums.Role).ADMIN)},
                  inAdminDesk=${isAdminUser and isAdminArea == true}">
+    <!-- ТЗ 14.5: навигация с клавиатуры. В меню до десяти ссылок,
+         поэтому первым в порядке обхода идёт переход сразу к содержимому. -->
+    <a href="#main-content" class="skip-link">Перейти к содержимому</a>
     <div class="topbar-left">
         <a th:href="${inAdminDesk} ? @{/admin} : @{/}" class="topbar-brand">
             <span class="brand-mark">INAI.KG</span>
@@ -28,9 +31,17 @@
     <nav id="topbarNav" class="topbar-nav" aria-label="Основная навигация">
         <th:block th:if="${!inAdminDesk}">
             <a th:href="@{/}">Хакатон</a>
-            <a th:href="@{/about}">О нас</a>
-            <a th:href="@{/partners}">Партнёры</a>
-            <a th:href="@{/faq}">Вопросы</a>
+            <!-- ТЗ 5.2: эти три пункта есть в меню гостя и участника, но не
+                 в меню ментора, жюри и администратора - у них меню рабочее.
+                 Ссылки всё равно продублированы в подвале для всех. -->
+            <th:block th:if="${userRolesSet == null or userRolesSet.isEmpty()
+                              or !(isAdminUser
+                                   or userRolesSet.contains(T(kg.inai.hackathon.entity.enums.Role).MENTOR)
+                                   or userRolesSet.contains(T(kg.inai.hackathon.entity.enums.Role).JURY))}">
+                <a th:href="@{/about}">О нас</a>
+                <a th:href="@{/partners}">Партнёры</a>
+                <a th:href="@{/faq}">Вопросы</a>
+            </th:block>
             <a th:href="@{/leaderboard}">Лидерборд</a>
         </th:block>
 

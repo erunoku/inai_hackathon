@@ -5,7 +5,7 @@
 <div th:replace="~{fragments/layout :: navbar}"></div>
 <div class="admin-shell">
     <aside th:replace="~{fragments/layout :: adminSidebar('users')}"></aside>
-    <main class="admin-content">
+    <main id="main-content" tabindex="-1" class="admin-content">
         <div th:replace="~{fragments/layout :: alerts}"></div>
         <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:1rem;">
             <h1 style="margin:0;">Участники (вся база)</h1>

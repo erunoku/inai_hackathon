@@ -337,11 +337,13 @@ class AdminFixesTests {
                 .andExpect(status().isOk())
                 .andReturn();
         String partHtml = partDash.getResponse().getContentAsString(StandardCharsets.UTF_8);
+        String partHeader = partHtml.substring(partHtml.indexOf("<header"), partHtml.indexOf("</header>"));
         assertThat(partHtml)
                 .contains("href=\"/dashboard\"")
                 .contains("href=\"/teams/my\"")
                 .contains("Чат и поддержка")
-                .doesNotContain("href=\"/admin\"")
+                .doesNotContain("href=\"/admin\"");
+        assertThat(partHeader)
                 .doesNotContain("href=\"/support\"");
     }
 

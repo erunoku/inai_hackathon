@@ -5,7 +5,7 @@
 <div th:replace="~{fragments/layout :: navbar}"></div>
 <div class="admin-shell">
     <aside th:replace="~{fragments/layout :: adminSidebar('users')}"></aside>
-    <main class="admin-content">
+    <main id="main-content" tabindex="-1" class="admin-content">
         <div th:replace="~{fragments/layout :: alerts}"></div>
         <div style="margin-bottom:1rem;"><a th:href="@{/admin/users}" class="btn btn-sm btn-outline">&larr; Все участники</a></div>
 
@@ -55,21 +55,23 @@
             <div>
                 <div class="card">
                     <h2 class="card-title">Роли пользователя</h2>
-                    <table>
-                        <thead><tr><th>Роль</th><th>Хакатон</th><th></th></tr></thead>
-                        <tbody>
-                        <tr th:each="r : ${user.roles}">
-                            <td th:text="${r.role.label}"></td>
-                            <td th:text="${r.hackathon != null ? r.hackathon.title : 'Глобальная'}"></td>
-                            <td>
-                                <form th:if="${r.role.name() != 'USER'}" method="post" th:action="@{/admin/users/{id}/roles/revoke(id=${user.id})}">
-                                    <input type="hidden" name="userRoleId" th:value="${r.id}">
-                                    <button type="submit" class="btn btn-sm btn-danger">Отозвать</button>
-                                </form>
-                            </td>
-                        </tr>
-                        </tbody>
-                    </table>
+                    <div class="table-wrap">
+                        <table>
+                            <thead><tr><th>Роль</th><th>Хакатон</th><th></th></tr></thead>
+                            <tbody>
+                            <tr th:each="r : ${user.roles}">
+                                <td th:text="${r.role.label}"></td>
+                                <td th:text="${r.hackathon != null ? r.hackathon.title : 'Глобальная'}"></td>
+                                <td>
+                                    <form th:if="${r.role.name() != 'USER'}" method="post" th:action="@{/admin/users/{id}/roles/revoke(id=${user.id})}">
+                                        <input type="hidden" name="userRoleId" th:value="${r.id}">
+                                        <button type="submit" class="btn btn-sm btn-danger">Отозвать</button>
+                                    </form>
+                                </td>
+                            </tr>
+                            </tbody>
+                        </table>
+                    </div>
 
                     <form method="post" th:action="@{/admin/users/{id}/roles(id=${user.id})}" style="margin-top:1rem;display:flex;gap:0.5rem;flex-wrap:wrap;">
                         <select name="role" class="form-control" style="width:auto;">

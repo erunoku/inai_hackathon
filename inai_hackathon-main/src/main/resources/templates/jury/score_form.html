@@ -3,7 +3,7 @@
 <head th:replace="~{fragments/layout :: head('Оценка команды (Жюри)')}"></head>
 <body>
 <div th:replace="~{fragments/layout :: navbar}"></div>
-<main class="container">
+<main id="main-content" tabindex="-1" class="container">
     <div th:replace="~{fragments/layout :: alerts}"></div>
 
     <div style="margin-bottom:1rem;display:flex;justify-content:space-between;align-items:center;">
@@ -82,16 +82,18 @@
 
             <div th:if="${windowClosed and !otherScores.isEmpty()}" style="margin-top:1.5rem;">
                 <h3>Оценки других членов жюри (окно оценки закрыто)</h3>
-                <table>
-                    <thead><tr><th>Жюри</th><th>Критерий</th><th>Балл</th></tr></thead>
-                    <tbody>
-                    <tr th:each="os : ${otherScores}">
-                        <td th:text="${os.jury.fullName}"></td>
-                        <td th:text="${os.criterion.name}"></td>
-                        <td th:text="${os.score}"></td>
-                    </tr>
-                    </tbody>
-                </table>
+                <div class="table-wrap">
+                    <table>
+                        <thead><tr><th>Жюри</th><th>Критерий</th><th>Балл</th></tr></thead>
+                        <tbody>
+                        <tr th:each="os : ${otherScores}">
+                            <td th:text="${os.jury.fullName}"></td>
+                            <td th:text="${os.criterion.name}"></td>
+                            <td th:text="${os.score}"></td>
+                        </tr>
+                        </tbody>
+                    </table>
+                </div>
             </div>
         </div>
     </div>
@@ -111,5 +113,6 @@
     }
     recalcScore();
 </script>
+<div th:replace="~{fragments/layout :: footer}"></div>
 </body>
 </html>
