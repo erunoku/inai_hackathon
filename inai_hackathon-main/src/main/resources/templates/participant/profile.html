@@ -3,20 +3,71 @@
 <head th:replace="~{fragments/layout :: head('Профиль пользователя')}"></head>
 <body>
 <div th:replace="~{fragments/layout :: navbar}"></div>
-<main class="container">
+
+<main class="container page-with-fab">
     <div th:replace="~{fragments/layout :: alerts}"></div>
-    <div class="grid grid-2">
-        <div class="card">
-            <h1 class="card-title">Мой профиль</h1>
+
+    <!-- Profile Hero Header -->
+    <section class="card profile-hero">
+        <div class="profile-hero-left">
+            <div class="profile-avatar" th:text="${userInitials}">ES</div>
+            <div class="profile-identity">
+                <div class="profile-role-row">
+                    <h1 style="margin:0;font-size:1.55rem;" th:text="${user.fullName}">Имя пользователя</h1>
+                    <th:block th:if="${userRolesSet != null}">
+                        <span th:each="rl : ${userRolesSet}"
+                              class="badge"
+                              th:classappend="${rl.name() == 'ADMIN'} ? 'badge-danger' : (${rl.name() == 'MENTOR'} ? 'badge-success' : (${rl.name() == 'JURY'} ? 'badge-warning' : 'badge-info'))"
+                              th:text="${rl.label}">Участник</span>
+                    </th:block>
+                </div>
+                <div class="profile-subline">
+                    <span th:text="${user.email}">email@example.com</span>
+                    <span>·</span>
+                    <span th:text="${user.educationSummary}">INAI.KG</span>
+                </div>
+                <div class="profile-chips">
+                    <span class="profile-chip" th:text="'📞 ' + ${user.phone}">+996...</span>
+                    <span class="profile-chip" th:if="${user.telegram != null and !user.telegram.isBlank()}"
+                          th:text="'✈ ' + ${user.telegram}">@tg</span>
+                    <span class="profile-chip" th:if="${user.instagram != null and !user.instagram.isBlank()}"
+                          th:text="'📷 ' + ${user.instagram}">@ig</span>
+                </div>
+            </div>
+        </div>
+
+        <div class="profile-stats">
+            <div class="profile-stat-box">
+                <div class="profile-stat-val" th:text="${unreadCount != null ? unreadCount : 0}">0</div>
+                <div class="profile-stat-lbl">Непрочитанных</div>
+            </div>
+            <div class="profile-stat-box" th:if="${!isAdmin}">
+                <div class="profile-stat-val" th:text="${myTeams != null ? myTeams.size() : 0}">0</div>
+                <div class="profile-stat-lbl">Команд</div>
+            </div>
+            <a th:if="${isAdmin}" th:href="@{/admin}" class="btn btn-primary">Админ-панель &rarr;</a>
+        </div>
+    </section>
+
+    <!-- Main 2-column Profile Content -->
+    <div class="profile-grid">
+        <!-- Left: Edit Form -->
+        <section class="card">
+            <h2 class="card-title">Редактирование профиля</h2>
             <form method="post" th:action="@{/profile}">
-                <div class="form-group">
-                    <label>ФИО</label>
-                    <input type="text" name="fullName" class="form-control" th:value="${user.fullName}" required>
+                <div class="form-section-title" style="margin-top:0;">Личные данные</div>
+                <div class="grid grid-2">
+                    <div class="form-group">
+                        <label>ФИО</label>
+                        <input type="text" name="fullName" class="form-control" th:value="${user.fullName}" required>
+                    </div>
+                    <div class="form-group">
+                        <label>E-mail (логин)</label>
+                        <input type="email" class="form-control" th:value="${user.email}" readonly>
+                    </div>
                 </div>
-                <div class="form-group">
-                    <label>E-mail (логин)</label>
-                    <input type="email" class="form-control" th:value="${user.email}" readonly>
-                </div>
+
+                <div class="form-section-title">Учебное заведение</div>
                 <div class="form-group">
                     <label>Учебное заведение</label>
                     <input type="text" name="institution" class="form-control" th:value="${user.institution}" required>
@@ -35,6 +86,8 @@
                         <input type="text" name="faculty" class="form-control" th:value="${user.faculty}">
                     </div>
                 </div>
+
+                <div class="form-section-title">Контакты и дополнительно</div>
                 <div class="grid grid-2">
                     <div class="form-group">
                         <label>Телефон / WhatsApp</label>
@@ -51,30 +104,80 @@
                 </div>
                 <div class="form-group">
                     <label>Дополнительная информация</label>
-                    <textarea name="extraInfo" class="form-control" rows="2" th:text="${user.extraInfo}"></textarea>
+                    <textarea name="extraInfo" class="form-control" rows="3" th:text="${user.extraInfo}"
+                              placeholder="Навыки, стек технологий, роль в команде..."></textarea>
                 </div>
-                <button type="submit" class="btn btn-primary">Сохранить</button>
+                <button type="submit" class="btn btn-primary" style="width:100%;padding:0.7rem;">Сохранить изменения</button>
             </form>
-        </div>
+        </section>
 
-        <div class="card">
-            <div style="display:flex;justify-content:space-between;align-items:center;">
-                <h2 class="card-title" style="margin:0;">Уведомления</h2>
-                <form method="post" th:action="@{/notifications/read-all}">
-                    <button type="submit" class="btn btn-sm btn-outline">Отметить прочитанными</button>
-                </form>
-            </div>
-            <div th:if="${recentNotifications == null or recentNotifications.isEmpty()}" style="margin-top:1rem;color:var(--muted);">
-                Нет уведомлений.
-            </div>
-            <div th:each="n : ${recentNotifications}"
-                 th:style="${!n.read} ? 'background:#eff6ff;padding:0.6rem;border-radius:6px;margin-top:0.5rem;' : 'padding:0.6rem;border-bottom:1px solid var(--border);margin-top:0.5rem;'">
-                <strong th:text="${n.title}"></strong>
-                <div style="font-size:0.85rem;" th:text="${n.body}"></div>
-                <div style="font-size:0.75rem;color:var(--muted);" th:text="${timeUtils.formatBishkek(n.createdAt)}"></div>
-            </div>
+        <!-- Right: Notifications + My Teams -->
+        <div class="profile-right-col">
+            <section class="card">
+                <div class="profile-notif-head">
+                    <div style="display:flex;align-items:center;gap:0.5rem;">
+                        <h2 class="card-title" style="margin:0;">Уведомления</h2>
+                        <span th:if="${unreadCount != null and unreadCount > 0}"
+                              class="badge badge-info"
+                              th:text="${unreadCount}">0</span>
+                    </div>
+                    <form method="post" th:action="@{/notifications/read-all}">
+                        <button type="submit" class="btn btn-sm btn-outline">Отметить прочитанными</button>
+                    </form>
+                </div>
+
+                <div th:if="${recentNotifications == null or recentNotifications.isEmpty()}"
+                     style="margin-top:0.75rem;color:var(--muted);">
+                    Уведомлений пока нет.
+                </div>
+
+                <div class="notif-list" th:if="${recentNotifications != null and !recentNotifications.isEmpty()}">
+                    <div th:each="n : ${recentNotifications}"
+                         class="notif-item"
+                         th:classappend="${!n.read} ? 'notif-item--unread'">
+                        <div class="notif-head">
+                            <span class="notif-dot" th:if="${!n.read}" aria-hidden="true"></span>
+                            <strong class="notif-title" th:text="${n.title}">Уведомление</strong>
+                            <span class="badge badge-info" th:if="${!n.read}" style="font-size:0.68rem;">Новое</span>
+                        </div>
+                        <div class="notif-body" th:text="${n.body}">Текст</div>
+                        <div class="notif-time" th:text="${timeUtils.formatBishkek(n.createdAt)}">15.12.2026</div>
+                    </div>
+                </div>
+            </section>
+
+            <section class="card" th:if="${!isAdmin}">
+                <div class="profile-notif-head" style="margin-bottom:0.85rem;">
+                    <h2 class="card-title" style="margin:0;">Мои команды</h2>
+                    <a th:href="@{/dashboard}" class="btn btn-sm btn-outline">В кабинет</a>
+                </div>
+                <div th:if="${myTeams == null or myTeams.isEmpty()}" style="color:var(--muted);font-size:0.9rem;">
+                    Вы ещё не состоите ни в одной команде.
+                    <div style="display:flex;gap:0.5rem;margin-top:0.75rem;flex-wrap:wrap;">
+                        <a th:href="@{/teams/create}" class="btn btn-sm btn-primary">Создать команду</a>
+                        <a th:href="@{/teams/join}" class="btn btn-sm btn-outline">Вступить по коду</a>
+                    </div>
+                </div>
+                <div th:if="${myTeams != null and !myTeams.isEmpty()}" class="profile-teams-list">
+                    <div th:each="t : ${myTeams}" class="profile-team-item">
+                        <div>
+                            <div style="display:flex;align-items:center;gap:0.45rem;flex-wrap:wrap;">
+                                <strong th:text="${t.name}">Команда</strong>
+                                <span class="badge badge-info" th:text="${t.status.label}">Статус</span>
+                                <span th:if="${t.teamlead.id == user.id}" class="badge badge-success">Тимлид</span>
+                            </div>
+                            <div style="font-size:0.82rem;color:var(--muted);margin-top:0.2rem;"
+                                 th:text="${t.hackathon.title}">Хакатон</div>
+                        </div>
+                        <a th:href="@{/teams/{id}(id=${t.id})}" class="btn btn-sm btn-primary">Открыть</a>
+                    </div>
+                </div>
+            </section>
         </div>
     </div>
 </main>
+
+<div th:replace="~{fragments/layout :: footer}"></div>
+<div th:replace="~{fragments/layout :: floatingSupport}"></div>
 </body>
 </html>

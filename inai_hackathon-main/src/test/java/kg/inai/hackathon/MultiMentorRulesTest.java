@@ -59,6 +59,7 @@ class MultiMentorRulesTest {
 
         when(teamRepository.findByHackathonIdAndStatus(1L, TeamStatus.SUBMITTED)).thenReturn(List.of(team));
         when(teamRepository.findByHackathonIdAndStatus(1L, TeamStatus.IN_REVIEW)).thenReturn(List.of());
+        when(teamRepository.findByHackathonIdAndStatus(1L, TeamStatus.DRAFT)).thenReturn(List.of());
         when(mentorAssignmentRepository.findByTeamIdAndActiveTrue(100L)).thenReturn(List.of());
         when(userRoleRepository.findByRoleAndHackathonId(Role.MENTOR, 1L))
                 .thenReturn(List.of(role(m1, h), role(m2, h), role(m3, h)));

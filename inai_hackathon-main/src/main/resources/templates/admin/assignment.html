@@ -17,7 +17,7 @@
             <div>
                 <h1 style="margin:0 0 0.2rem;">Распределение менторов</h1>
                 <p style="margin:0;color:var(--muted);font-size:0.9rem;">
-                    Назначение, переназначение и авто-распределение (Round-Robin)
+                    Разделение команд на блоки (включая черновики), ручное и авто-назначение менторов
                 </p>
             </div>
 
@@ -56,6 +56,14 @@
             <!-- ─── STATS ROW ─────────────────────────── -->
             <div style="display:flex;gap:1rem;flex-wrap:wrap;margin-bottom:1.75rem;">
                 <div class="stat-card" style="flex:1;min-width:140px;">
+                    <div class="stat-value" th:text="${#lists.size(allHackathonTeams)}">0</div>
+                    <div class="stat-label">Всего команд</div>
+                </div>
+                <div class="stat-card" style="flex:1;min-width:140px;">
+                    <div class="stat-value" th:text="${blockCount}" style="color:var(--info,#38bdf8);">0</div>
+                    <div class="stat-label">Блоков</div>
+                </div>
+                <div class="stat-card" style="flex:1;min-width:140px;">
                     <div class="stat-value" th:text="${#lists.size(unassignedTeams)}"
                          style="color:var(--warning,#d97706);">0</div>
                     <div class="stat-label">Без ментора</div>
@@ -69,13 +77,227 @@
                     <div class="stat-value" th:text="${#lists.size(mentors)}">0</div>
                     <div class="stat-label">Менторов</div>
                 </div>
-                <div class="stat-card" style="flex:1;min-width:140px;">
-                    <div class="stat-value"
-                         th:text="${#lists.size(mentors) > 0 ? (#lists.size(unassignedTeams) + #lists.size(assignedTeams)) + ' / ' + #lists.size(mentors) : '—'}">
-                        0
+            </div>
+
+            <!-- ─── MODULAR BLOCKS SECTION ─────────────── -->
+            <div class="card" style="margin-bottom:1.75rem;padding:0;overflow:hidden;">
+                <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:0.75rem;
+                            padding:1rem 1.25rem;border-bottom:1px solid var(--border);">
+                    <div>
+                        <h2 style="margin:0;font-size:1.15rem;">🧱 Блоки команд для менторов</h2>
+                        <p style="margin:0.2rem 0 0;color:var(--muted);font-size:0.85rem;">
+                            Разбейте команды на блоки, перетаскивайте мышкой или переносите галочками, а затем отдайте каждый блок ментору.
+                        </p>
                     </div>
-                    <div class="stat-label">Команды / Менторы</div>
+                    <div style="display:flex;gap:0.5rem;align-items:center;flex-wrap:wrap;">
+                        <form method="post" th:action="@{/admin/assignment/blocks/auto-assign}">
+                            <input type="hidden" th:name="${_csrf.parameterName}" th:value="${_csrf.token}">
+                            <input type="hidden" name="hackathonId" th:value="${selectedHackathon.id}">
+                            <button type="submit" class="btn btn-success btn-sm"
+                                    th:disabled="${#maps.isEmpty(blocksMap) or #lists.isEmpty(mentors)}"
+                                    onclick="return confirm('Автоматически назначить менторов на все незакреплённые блоки?')">
+                                🎯 Авто-выдать все блоки менторам
+                            </button>
+                        </form>
+                        <form method="post" th:action="@{/admin/assignment/blocks/clear}">
+                            <input type="hidden" th:name="${_csrf.parameterName}" th:value="${_csrf.token}">
+                            <input type="hidden" name="hackathonId" th:value="${selectedHackathon.id}">
+                            <button type="submit" class="btn btn-danger btn-sm"
+                                    th:disabled="${#maps.isEmpty(blocksMap)}"
+                                    onclick="return confirm('Убрать разбиение всех команд по блокам?')">
+                                🗑 Сбросить блоки
+                            </button>
+                        </form>
+                    </div>
                 </div>
+
+                <!-- Auto-split toolbar -->
+                <form method="post" th:action="@{/admin/assignment/blocks/auto-split}" class="blocks-toolbar">
+                    <input type="hidden" th:name="${_csrf.parameterName}" th:value="${_csrf.token}">
+                    <input type="hidden" name="hackathonId" th:value="${selectedHackathon.id}">
+
+                    <div class="form-group" style="margin:0;min-width:210px;">
+                        <label style="font-size:0.78rem;color:var(--muted);">Способ разбиения</label>
+                        <select name="mode" id="blockSplitMode" class="form-control">
+                            <option value="BY_MENTORS">По числу менторов</option>
+                            <option value="BY_SIZE">По размеру блока (команд в блоке)</option>
+                            <option value="BY_COUNT">Задать количество блоков</option>
+                        </select>
+                    </div>
+
+                    <div class="form-group" id="blockSizeWrap" style="margin:0;width:140px;display:none;">
+                        <label style="font-size:0.78rem;color:var(--muted);">Команд в блоке</label>
+                        <input type="number" name="blockSize" min="1" max="50" value="3" class="form-control">
+                    </div>
+
+                    <div class="form-group" id="blockCountWrap" style="margin:0;width:140px;display:none;">
+                        <label style="font-size:0.78rem;color:var(--muted);">Число блоков</label>
+                        <input type="number" name="blockCount" min="1" max="50" value="2" class="form-control">
+                    </div>
+
+                    <label style="display:flex;align-items:center;gap:0.45rem;font-size:0.85rem;margin-bottom:0.4rem;cursor:pointer;">
+                        <input type="checkbox" name="onlyWithoutBlock" value="true">
+                        Только команды без блока
+                    </label>
+
+                    <button type="submit" class="btn btn-primary btn-sm">
+                        ⚡ Разбить на блоки
+                    </button>
+                </form>
+
+                <!-- Bulk manual move bar -->
+                <form method="post" th:action="@{/admin/assignment/blocks/move}" id="bulkMoveForm" class="blocks-bulk-bar">
+                    <input type="hidden" th:name="${_csrf.parameterName}" th:value="${_csrf.token}">
+                    <input type="hidden" name="hackathonId" th:value="${selectedHackathon.id}">
+                    <span style="font-size:0.85rem;font-weight:600;">Выбранные (<span id="selectedTeamsCount">0</span>):</span>
+
+                    <select name="blockName" class="form-control" style="width:auto;min-width:170px;">
+                        <option value="">— Убрать из блока —</option>
+                        <option th:each="bn : ${existingBlockNames}" th:value="${bn}" th:text="${bn}">Блок 1</option>
+                    </select>
+
+                    <input type="text" name="customBlockName" class="form-control" style="width:200px;"
+                           maxlength="60" placeholder="Или новый блок (напр. Блок 1)">
+
+                    <button type="submit" class="btn btn-outline btn-sm">
+                        Перенести выбранные в блок
+                    </button>
+                </form>
+
+                <!-- Modular Block Cards Grid -->
+                <div class="blocks-board">
+                    <!-- Unassigned teams dropzone -->
+                    <div class="block-card block-card--unassigned block-dropzone" data-block-name="">
+                        <div class="block-card-head">
+                            <div>
+                                <h3 class="block-card-title">Команды без блока</h3>
+                                <span class="block-mentor-pill block-mentor-pill--none">Очередь распределения</span>
+                            </div>
+                            <span class="badge badge-warning" th:text="${#lists.size(teamsWithoutBlock)}">0</span>
+                        </div>
+
+                        <div class="block-card-body">
+                            <div th:if="${#lists.isEmpty(teamsWithoutBlock)}" class="block-empty-hint">
+                                Все команды хакатона распределены по блокам.
+                            </div>
+                            <div th:each="team : ${teamsWithoutBlock}"
+                                 class="block-team-chip"
+                                 draggable="true"
+                                 th:attr="data-team-id=${team.id}">
+                                <div class="block-team-main">
+                                    <input type="checkbox" class="block-team-checkbox" th:value="${team.id}" aria-label="Выбрать команду">
+                                    <div class="block-team-info">
+                                        <div class="block-team-name" th:text="${team.name}">Команда</div>
+                                        <div class="block-team-meta">
+                                            <span class="badge"
+                                                  th:classappend="${team.status?.name() == 'APPROVED'} ? 'badge-success'
+                                                               : (${team.status?.name() == 'REJECTED'} ? 'badge-danger'
+                                                               : (${team.status?.name() == 'SUBMITTED'} ? 'badge-warning'
+                                                               : 'badge-secondary'))"
+                                                  th:text="${team.status.label}">Черновик</span>
+                                            <span th:text="${(team.members != null ? #lists.size(team.members) : 0) + ' уч.'}">0 уч.</span>
+                                            <span th:if="${assignmentMap[team.id] != null}"
+                                                  th:text="${'Ментор: ' + assignmentMap[team.id].fullName}"></span>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="block-card-foot" th:if="${!#lists.isEmpty(teamsWithoutBlock)}">
+                            <button type="button" class="btn btn-outline btn-sm"
+                                    onclick="toggleBlockCheckboxes(this.closest('.block-card'))">
+                                Выбрать / снять все
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- Each named block card -->
+                    <div th:each="entry : ${blocksMap}" class="block-card block-dropzone" th:attr="data-block-name=${entry.key}">
+                        <div class="block-card-head">
+                            <div>
+                                <h3 class="block-card-title" th:text="${entry.key}">Блок 1</h3>
+                                <span th:if="${blockMentorSummary[entry.key] != null}"
+                                      class="block-mentor-pill"
+                                      th:text="${'Ментор: ' + blockMentorSummary[entry.key]}">Ментор</span>
+                                <span th:if="${blockMentorSummary[entry.key] == null}"
+                                      class="block-mentor-pill block-mentor-pill--none">Ментор не назначен</span>
+                            </div>
+                            <span class="badge badge-info" th:text="${#lists.size(entry.value) + ' ком.'}">0 ком.</span>
+                        </div>
+
+                        <div class="block-card-body">
+                            <div th:each="team : ${entry.value}"
+                                 class="block-team-chip"
+                                 draggable="true"
+                                 th:attr="data-team-id=${team.id}">
+                                <div class="block-team-main">
+                                    <input type="checkbox" class="block-team-checkbox" th:value="${team.id}" aria-label="Выбрать команду">
+                                    <div class="block-team-info">
+                                        <div class="block-team-name" th:text="${team.name}">Команда</div>
+                                        <div class="block-team-meta">
+                                            <span class="badge"
+                                                  th:classappend="${team.status?.name() == 'APPROVED'} ? 'badge-success'
+                                                               : (${team.status?.name() == 'REJECTED'} ? 'badge-danger'
+                                                               : (${team.status?.name() == 'SUBMITTED'} ? 'badge-warning'
+                                                               : 'badge-secondary'))"
+                                                  th:text="${team.status.label}">Черновик</span>
+                                            <span th:text="${(team.members != null ? #lists.size(team.members) : 0) + ' уч.'}">0 уч.</span>
+                                            <span th:if="${assignmentMap[team.id] != null}"
+                                                  th:text="${assignmentMap[team.id].fullName}">Ментор</span>
+                                        </div>
+                                    </div>
+                                </div>
+                                <form method="post" th:action="@{/admin/assignment/blocks/move}" style="margin:0;">
+                                    <input type="hidden" th:name="${_csrf.parameterName}" th:value="${_csrf.token}">
+                                    <input type="hidden" name="hackathonId" th:value="${selectedHackathon.id}">
+                                    <input type="hidden" name="teamIds" th:value="${team.id}">
+                                    <input type="hidden" name="blockName" value="">
+                                    <button type="submit" class="block-remove-btn" title="Убрать команду из блока">&times;</button>
+                                </form>
+                            </div>
+                        </div>
+
+                        <div class="block-card-foot">
+                            <form method="post" th:action="@{/admin/assignment/blocks/assign}"
+                                  style="display:flex;gap:0.45rem;align-items:center;">
+                                <input type="hidden" th:name="${_csrf.parameterName}" th:value="${_csrf.token}">
+                                <input type="hidden" name="hackathonId" th:value="${selectedHackathon.id}">
+                                <input type="hidden" name="blockName" th:value="${entry.key}">
+                                <select name="mentorId" class="form-control" style="flex:1;" required>
+                                    <option value="">— выберите ментора —</option>
+                                    <option th:each="mentor : ${mentors}"
+                                            th:value="${mentor.id}"
+                                            th:text="${mentor.fullName + ' (' + (mentorAssigned[mentor.id] ?: 0) + ' ком.)'}"
+                                            th:selected="${blockMentorMap[entry.key] != null and mentor.id == blockMentorMap[entry.key].id}">
+                                        Ментор
+                                    </option>
+                                </select>
+                                <button type="submit" class="btn btn-primary btn-sm"
+                                        th:text="${blockMentorMap[entry.key] != null ? 'Сменить' : 'Выдать'}">Выдать</button>
+                            </form>
+
+                            <form th:if="${blockMentorSummary[entry.key] != null}"
+                                  method="post" th:action="@{/admin/assignment/blocks/unassign}" style="margin:0;">
+                                <input type="hidden" th:name="${_csrf.parameterName}" th:value="${_csrf.token}">
+                                <input type="hidden" name="hackathonId" th:value="${selectedHackathon.id}">
+                                <input type="hidden" name="blockName" th:value="${entry.key}">
+                                <button type="submit" class="btn btn-outline btn-sm" style="width:100%;"
+                                        onclick="return confirm('Снять назначение менторов с этого блока?')">
+                                    Снять ментора с блока
+                                </button>
+                            </form>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Hidden drag-and-drop move form -->
+                <form method="post" th:action="@{/admin/assignment/blocks/move}" id="blockDragMoveForm" style="display:none;">
+                    <input type="hidden" th:name="${_csrf.parameterName}" th:value="${_csrf.token}">
+                    <input type="hidden" name="hackathonId" th:value="${selectedHackathon.id}">
+                    <input type="hidden" name="teamIds" id="dragTeamIdInput">
+                    <input type="hidden" name="blockName" id="dragBlockNameInput">
+                </form>
             </div>
 
             <!-- ─── ROUND-ROBIN SECTION ───────────────── -->
@@ -85,7 +307,7 @@
                     <div>
                         <h2 style="margin:0;font-size:1.1rem;">🔄 Авто-распределение (Round-Robin)</h2>
                         <p style="margin:0.2rem 0 0;color:var(--muted);font-size:0.85rem;">
-                            Равномерно распределить нераспределённые команды между менторами по кругу.
+                            Равномерно распределить нераспределённые команды (включая черновики) между менторами по кругу.
                         </p>
                     </div>
                     <div style="display:flex;gap:0.5rem;align-items:center;flex-wrap:wrap;">
@@ -104,7 +326,7 @@
                             <button type="submit" class="btn btn-success"
                                     th:disabled="${roundRobinPreview == null}"
                                     th:title="${roundRobinPreview == null ? 'Сначала выполните предпросмотр' : 'Подтвердить авто-распределение'}"
-                                    onclick="return confirm('Подтвердить авто-распределение менторов? Это действие нельзя отменить.')">
+                                    onclick="return confirm('Подтвердить авто-распределение менторов?')">
                                 ✅ Подтвердить
                             </button>
                         </form>
@@ -122,6 +344,7 @@
                                 <tr>
                                     <th>#</th>
                                     <th>Команда</th>
+                                    <th>Блок</th>
                                     <th>Статус команды</th>
                                     <th>Будет назначен ментор</th>
                                     <th>Email ментора</th>
@@ -129,7 +352,7 @@
                             </thead>
                             <tbody>
                                 <tr th:if="${#lists.isEmpty(roundRobinPreview)}">
-                                    <td colspan="5" style="text-align:center;color:var(--muted);">
+                                    <td colspan="6" style="text-align:center;color:var(--muted);">
                                         Нет команд для распределения
                                     </td>
                                 </tr>
@@ -139,13 +362,19 @@
                                         <strong th:text="${entry['team'].name}">Команда</strong>
                                     </td>
                                     <td>
+                                        <span class="badge badge-info"
+                                              th:if="${entry['team'].mentorBlock != null}"
+                                              th:text="${entry['team'].mentorBlock}"></span>
+                                        <span th:if="${entry['team'].mentorBlock == null}" style="color:var(--muted);">—</span>
+                                    </td>
+                                    <td>
                                         <span class="badge"
                                               th:classappend="${entry['team'].status?.name() == 'APPROVED'} ? 'badge-success'
                                                            : (${entry['team'].status?.name() == 'REJECTED'} ? 'badge-danger'
                                                            : (${entry['team'].status?.name() == 'SUBMITTED'} ? 'badge-warning'
                                                            : 'badge-secondary'))"
-                                              th:text="${entry['team'].status}">
-                                            DRAFT
+                                              th:text="${entry['team'].status.label}">
+                                            Черновик
                                         </span>
                                     </td>
                                     <td th:text="${entry['mentor'].fullName}">
@@ -185,6 +414,7 @@
                             <tr>
                                 <th>#</th>
                                 <th>Команда</th>
+                                <th>Блок</th>
                                 <th>Статус</th>
                                 <th>Участники</th>
                                 <th style="min-width:220px;">Назначить ментора</th>
@@ -193,7 +423,7 @@
                         </thead>
                         <tbody>
                             <tr th:if="${#lists.isEmpty(unassignedTeams)}">
-                                <td colspan="6" style="text-align:center;color:var(--muted);padding:1.5rem;">
+                                <td colspan="7" style="text-align:center;color:var(--muted);padding:1.5rem;">
                                     ✅ Все команды уже имеют ментора
                                 </td>
                             </tr>
@@ -203,13 +433,19 @@
                                     <strong th:text="${team.name}">Команда</strong>
                                 </td>
                                 <td>
+                                    <span class="badge badge-info"
+                                          th:if="${team.mentorBlock != null}"
+                                          th:text="${team.mentorBlock}"></span>
+                                    <span th:if="${team.mentorBlock == null}" style="color:var(--muted);">—</span>
+                                </td>
+                                <td>
                                     <span class="badge"
                                           th:classappend="${team.status?.name() == 'APPROVED'} ? 'badge-success'
                                                        : (${team.status?.name() == 'REJECTED'} ? 'badge-danger'
                                                        : (${team.status?.name() == 'SUBMITTED'} ? 'badge-warning'
                                                        : 'badge-secondary'))"
-                                          th:text="${team.status}">
-                                        DRAFT
+                                          th:text="${team.status.label}">
+                                        Черновик
                                     </span>
                                 </td>
                                 <td style="color:var(--muted);" th:text="${team.members != null ? #lists.size(team.members) : 0}">0</td>
@@ -260,6 +496,7 @@
                             <tr>
                                 <th>#</th>
                                 <th>Команда</th>
+                                <th>Блок</th>
                                 <th>Статус</th>
                                 <th>Текущий ментор</th>
                                 <th style="min-width:220px;">Переназначить</th>
@@ -268,7 +505,7 @@
                         </thead>
                         <tbody>
                             <tr th:if="${#lists.isEmpty(assignedTeams)}">
-                                <td colspan="6" style="text-align:center;color:var(--muted);padding:1.5rem;">
+                                <td colspan="7" style="text-align:center;color:var(--muted);padding:1.5rem;">
                                     Нет команд с назначенным ментором
                                 </td>
                             </tr>
@@ -278,13 +515,19 @@
                                     <strong th:text="${team.name}">Команда</strong>
                                 </td>
                                 <td>
+                                    <span class="badge badge-info"
+                                          th:if="${team.mentorBlock != null}"
+                                          th:text="${team.mentorBlock}"></span>
+                                    <span th:if="${team.mentorBlock == null}" style="color:var(--muted);">—</span>
+                                </td>
+                                <td>
                                     <span class="badge"
                                           th:classappend="${team.status?.name() == 'APPROVED'} ? 'badge-success'
                                                        : (${team.status?.name() == 'REJECTED'} ? 'badge-danger'
                                                        : (${team.status?.name() == 'SUBMITTED'} ? 'badge-warning'
                                                        : 'badge-secondary'))"
-                                          th:text="${team.status}">
-                                        DRAFT
+                                          th:text="${team.status.label}">
+                                        Черновик
                                     </span>
                                 </td>
                                 <!-- Current mentor -->
@@ -345,6 +588,105 @@
 
     </main>
 </div>
+
+<script th:if="${selectedHackathon != null}">
+    function toggleBlockCheckboxes(card) {
+        const boxes = card.querySelectorAll('.block-team-checkbox');
+        const allChecked = Array.from(boxes).every(cb => cb.checked);
+        boxes.forEach(cb => { cb.checked = !allChecked; });
+        updateSelectedCount();
+    }
+
+    function updateSelectedCount() {
+        const countEl = document.getElementById('selectedTeamsCount');
+        if (!countEl) return;
+        countEl.textContent = document.querySelectorAll('.block-team-checkbox:checked').length;
+    }
+
+    (function () {
+        const modeSelect = document.getElementById('blockSplitMode');
+        const sizeWrap = document.getElementById('blockSizeWrap');
+        const countWrap = document.getElementById('blockCountWrap');
+
+        function syncModeInputs() {
+            if (!modeSelect) return;
+            sizeWrap.style.display = modeSelect.value === 'BY_SIZE' ? 'block' : 'none';
+            countWrap.style.display = modeSelect.value === 'BY_COUNT' ? 'block' : 'none';
+        }
+        if (modeSelect) {
+            modeSelect.addEventListener('change', syncModeInputs);
+            syncModeInputs();
+        }
+
+        document.querySelectorAll('.block-team-checkbox').forEach(cb => {
+            cb.addEventListener('change', updateSelectedCount);
+        });
+        updateSelectedCount();
+
+        const bulkMoveForm = document.getElementById('bulkMoveForm');
+        if (bulkMoveForm) {
+            bulkMoveForm.addEventListener('submit', function (e) {
+                bulkMoveForm.querySelectorAll('input[name="teamIds"].dynamic-team-id').forEach(el => el.remove());
+                const checked = document.querySelectorAll('.block-team-checkbox:checked');
+                if (checked.length === 0) {
+                    e.preventDefault();
+                    alert('Отметьте галочкой хотя бы одну команду для переноса.');
+                    return;
+                }
+                checked.forEach(cb => {
+                    const hidden = document.createElement('input');
+                    hidden.type = 'hidden';
+                    hidden.name = 'teamIds';
+                    hidden.value = cb.value;
+                    hidden.className = 'dynamic-team-id';
+                    bulkMoveForm.appendChild(hidden);
+                });
+            });
+        }
+
+        let draggedTeamId = null;
+        document.querySelectorAll('.block-team-chip').forEach(chip => {
+            chip.addEventListener('dragstart', function (e) {
+                draggedTeamId = chip.getAttribute('data-team-id');
+                chip.classList.add('is-dragging');
+                if (e.dataTransfer) {
+                    e.dataTransfer.setData('text/plain', draggedTeamId);
+                    e.dataTransfer.effectAllowed = 'move';
+                }
+            });
+            chip.addEventListener('dragend', function () {
+                chip.classList.remove('is-dragging');
+                draggedTeamId = null;
+            });
+        });
+
+        const dragForm = document.getElementById('blockDragMoveForm');
+        const dragTeamInput = document.getElementById('dragTeamIdInput');
+        const dragBlockInput = document.getElementById('dragBlockNameInput');
+
+        document.querySelectorAll('.block-dropzone').forEach(zone => {
+            zone.addEventListener('dragover', function (e) {
+                e.preventDefault();
+                zone.classList.add('is-drag-over');
+            });
+            zone.addEventListener('dragleave', function (e) {
+                if (!zone.contains(e.relatedTarget)) {
+                    zone.classList.remove('is-drag-over');
+                }
+            });
+            zone.addEventListener('drop', function (e) {
+                e.preventDefault();
+                zone.classList.remove('is-drag-over');
+                const teamId = draggedTeamId || (e.dataTransfer ? e.dataTransfer.getData('text/plain') : '');
+                if (!teamId || !dragForm) return;
+                const targetBlock = zone.getAttribute('data-block-name') || '';
+                dragTeamInput.value = teamId;
+                dragBlockInput.value = targetBlock;
+                dragForm.submit();
+            });
+        });
+    })();
+</script>
 
 <a th:replace="~{fragments/layout :: floatingSupport}"></a>
 </body>

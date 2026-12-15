@@ -3,6 +3,7 @@ package kg.inai.hackathon.controller;
 import jakarta.validation.Valid;
 import kg.inai.hackathon.dto.TeamSubmitRequest;
 import kg.inai.hackathon.entity.*;
+import kg.inai.hackathon.entity.enums.Role;
 import kg.inai.hackathon.repository.*;
 import kg.inai.hackathon.security.CustomUserDetailsService;
 import kg.inai.hackathon.service.*;
@@ -67,6 +68,19 @@ public class ParticipantController {
         return userRepository.findById(p.getUser().getId()).orElse(p.getUser());
     }
 
+    private boolean isAdmin(User user) {
+        return user != null && user.getRoles().stream().anyMatch(r -> r.getRole() == Role.ADMIN);
+    }
+
+    private String initials(String fullName) {
+        if (fullName == null || fullName.isBlank()) return "?";
+        String[] parts = fullName.trim().split("\\s+");
+        if (parts.length == 1) {
+            return parts[0].substring(0, Math.min(2, parts[0].length())).toUpperCase(java.util.Locale.ROOT);
+        }
+        return (parts[0].substring(0, 1) + parts[1].substring(0, 1)).toUpperCase(java.util.Locale.ROOT);
+    }
+
     @GetMapping("/dashboard")
     public String dashboard(Authentication auth, Model model) {
         User user = getActor(auth);
@@ -94,11 +108,12 @@ public class ParticipantController {
         Optional<Team> myTeam = teamService.findUserTeamInHackathon(id, user.getId());
         model.addAttribute("hackathon", h);
         model.addAttribute("myTeam", myTeam.orElse(null));
+        model.addAttribute("isAdmin", isAdmin(user));
         return "participant/hackathon_detail";
     }
 
     @GetMapping("/teams/create")
-    public String createTeamPage(@RequestParam(required = false) Long hackathonId, Model model) {
+    public String createTeamPage(@RequestParam(required = false) Long hackathonId, Authentication auth, Model model) {
         List<Hackathon> active = hackathonService.getPublicActiveHackathons();
         model.addAttribute("hackathons", active);
         model.addAttribute("selectedHackathonId", hackathonId != null ? hackathonId : (active.isEmpty() ? null : active.get(0).getId()));
@@ -122,7 +137,7 @@ public class ParticipantController {
     }
 
     @GetMapping("/teams/join")
-    public String joinTeamPage() {
+    public String joinTeamPage(Authentication auth) {
         return "participant/team_join";
     }
 
@@ -246,6 +261,8 @@ public class ParticipantController {
     public String profilePage(Authentication auth, Model model) {
         User user = getActor(auth);
         model.addAttribute("user", user);
+        model.addAttribute("isAdmin", isAdmin(user));
+        model.addAttribute("userInitials", initials(user.getFullName()));
         model.addAttribute("myTeams", teamService.findUserTeams(user.getId()));
         return "participant/profile";
     }

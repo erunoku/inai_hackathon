@@ -3,16 +3,21 @@
 <head th:fragment="head(title)">
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="_csrf" th:if="${_csrf != null}" th:content="${_csrf.token}">
+    <meta name="_csrf_header" th:if="${_csrf != null}" th:content="${_csrf.headerName}">
     <title th:text="${title} + ' — FIN-FUTURE 2026 | INAI.KG'">FIN-FUTURE 2026 — INAI.KG</title>
     <link rel="stylesheet" th:href="@{/css/app.css}">
 </head>
 <body>
 
-<header th:fragment="navbar" class="topbar">
+<header th:fragment="navbar" class="topbar"
+        th:with="isAdminUser=${userRolesSet != null and userRolesSet.contains(T(kg.inai.hackathon.entity.enums.Role).ADMIN)},
+                 inAdminDesk=${isAdminUser and isAdminArea == true}">
     <div class="topbar-left">
-        <a th:href="@{/}" class="topbar-brand">
+        <a th:href="${inAdminDesk} ? @{/admin} : @{/}" class="topbar-brand">
             <span class="brand-mark">INAI.KG</span>
             <span>FIN-FUTURE 2026</span>
+            <span th:if="${inAdminDesk}" class="badge badge-danger" style="font-size:0.68rem;">ADMIN</span>
         </a>
         <button type="button" id="navToggle" class="nav-toggle" aria-label="Открыть меню" aria-expanded="false" aria-controls="topbarNav"
                 onclick="var n=document.getElementById('topbarNav');var o=n.classList.toggle('is-open');this.setAttribute('aria-expanded',o);">
@@ -21,34 +26,52 @@
     </div>
 
     <nav id="topbarNav" class="topbar-nav" aria-label="Основная навигация">
-        <a th:href="@{/}">Хакатон</a>
-        <a th:href="@{/about}">О нас</a>
-        <a th:href="@{/partners}">Партнёры</a>
-        <a th:href="@{/faq}">Вопросы</a>
-        <a th:href="@{/leaderboard}">Лидерборд</a>
+        <th:block th:if="${!inAdminDesk}">
+            <a th:href="@{/}">Хакатон</a>
+            <a th:href="@{/about}">О нас</a>
+            <a th:href="@{/partners}">Партнёры</a>
+            <a th:href="@{/faq}">Вопросы</a>
+            <a th:href="@{/leaderboard}">Лидерборд</a>
+        </th:block>
 
         <th:block sec:authorize="isAnonymous()">
             <a th:href="@{/login}" class="btn btn-sm btn-outline">Войти</a>
             <a th:href="@{/register}" class="btn btn-sm btn-cta">Зарегистрироваться</a>
         </th:block>
 
-        <th:block sec:authorize="isAuthenticated()">
+        <th:block sec:authorize="isAuthenticated()" th:if="${inAdminDesk}">
+            <a th:href="@{/admin}">Админ-панель</a>
+            <a th:href="@{/admin/hackathons}">Хакатоны и баннеры</a>
+            <a th:href="@{/admin/teams}">Команды</a>
+            <a th:href="@{/chat}">Чат и поддержка</a>
+            <a th:href="@{/profile}">
+                Профиль
+                <span th:if="${unreadCount != null and unreadCount > 0}" class="badge badge-danger"
+                      th:text="${unreadCount}">0</span>
+            </a>
+            <a th:href="@{/workspace}" title="Сменить рабочее пространство">Пространства</a>
+            <a th:href="@{/dashboard}" class="btn btn-sm btn-outline">Кабинет участника &#8599;</a>
+            <form th:action="@{/logout}" method="post" style="display:inline; margin:0;">
+                <button type="submit" class="link-btn">Выход</button>
+            </form>
+        </th:block>
+
+        <th:block sec:authorize="isAuthenticated()" th:if="${!inAdminDesk}">
             <a th:href="@{/dashboard}">Кабинет</a>
             <a th:href="@{/teams/my}">Моя команда</a>
             <a th:if="${userRolesSet != null and userRolesSet.contains(T(kg.inai.hackathon.entity.enums.Role).MENTOR)}"
                th:href="@{/mentor/room}">Комната ментора</a>
             <a th:if="${userRolesSet != null and userRolesSet.contains(T(kg.inai.hackathon.entity.enums.Role).JURY)}"
                th:href="@{/jury/teams}">Жюри</a>
-            <a th:if="${userRolesSet != null and userRolesSet.contains(T(kg.inai.hackathon.entity.enums.Role).ADMIN)}"
-               th:href="@{/admin}">Админ-панель</a>
-            <a th:if="${userRolesSet != null and userRolesSet.size() > 1}"
+            <a th:if="${isAdminUser or (userRolesSet != null and userRolesSet.size() > 1)}"
                th:href="@{/workspace}" title="Сменить рабочее пространство">Пространства</a>
             <a th:href="@{/profile}">
                 Профиль
                 <span th:if="${unreadCount != null and unreadCount > 0}" class="badge badge-danger"
                       th:text="${unreadCount}">0</span>
             </a>
-            <a th:href="@{/support}">Техподдержка</a>
+            <a th:href="@{/chat}">Чат и поддержка</a>
+            <a th:if="${isAdminUser}" th:href="@{/admin}" class="btn btn-sm btn-danger">&larr; Админ-панель</a>
             <form th:action="@{/logout}" method="post" style="display:inline; margin:0;">
                 <button type="submit" class="link-btn">Выход</button>
             </form>
@@ -58,7 +81,7 @@
 
 <aside th:fragment="adminSidebar(active)" class="sidebar" aria-label="Меню администратора">
     <a th:href="@{/admin}" th:classappend="${active == 'dashboard'} ? 'active'">Дашборд</a>
-    <a th:href="@{/admin/hackathons}" th:classappend="${active == 'hackathons'} ? 'active'">Хакатоны</a>
+    <a th:href="@{/admin/hackathons}" th:classappend="${active == 'hackathons'} ? 'active'">Хакатоны и баннеры</a>
     <a th:href="@{/admin/users}" th:classappend="${active == 'users'} ? 'active'">Участники</a>
     <a th:href="@{/admin/teams}" th:classappend="${active == 'teams'} ? 'active'">Команды</a>
     <a th:href="@{/admin/mentors}" th:classappend="${active == 'mentors'} ? 'active'">Менторы</a>
@@ -67,6 +90,7 @@
     <a th:href="@{/admin/results}" th:classappend="${active == 'results'} ? 'active'">Результаты</a>
     <a th:href="@{/admin/audit}" th:classappend="${active == 'audit'} ? 'active'">Журнал</a>
     <a th:href="@{/admin/support}" th:classappend="${active == 'support'} ? 'active'">Обращения</a>
+    <a th:href="@{/chat}" th:classappend="${active == 'chat'} ? 'active'">Чат платформы</a>
     <a th:href="@{/admin/settings}" th:classappend="${active == 'settings'} ? 'active'">Настройки</a>
 </aside>
 
@@ -76,7 +100,10 @@
     <div th:if="${info}" class="alert alert-info" role="status" th:text="${info}"></div>
 </div>
 
-<a th:fragment="floatingSupport" th:href="@{/support}" class="floating-support">Техподдержка</a>
+<div th:fragment="floatingSupport" class="floating-dock">
+    <a th:href="@{/chat}" class="floating-support" sec:authorize="isAuthenticated()">💬 Чат и поддержка</a>
+    <a th:href="@{/support}" class="floating-support" sec:authorize="isAnonymous()">🛡 Поддержка</a>
+</div>
 
 <footer th:fragment="footer" class="site-footer">
     <div class="footer-inner">

@@ -126,8 +126,7 @@
                  class="card" style="margin-bottom:1rem;padding:0.75rem 1rem;">
                 <strong>Критерии оценки:</strong>
                 <span th:each="c, i : ${criteria}">
-                    <span class="badge"
-                          style="background:var(--primary-soft,#e0e7ff);color:var(--primary,#4f46e5);margin:0 0.25rem;"
+                    <span class="badge badge-info" style="margin:0 0.25rem;"
                           th:text="${c.name} + ' (вес: ' + ${c.weight} + ', макс: ' + ${c.maxScore} + ')'"></span>
                 </span>
             </div>
@@ -204,21 +203,22 @@
                                 <form th:action="@{/admin/results/set-prize}" method="post"
                                       style="display:flex;gap:0.3rem;align-items:center;justify-content:center;">
                                     <input type="hidden" th:name="${_csrf.parameterName}" th:value="${_csrf.token}"/>
+                                    <input type="hidden" name="hackathonId" th:value="${selectedHackathon.id}"/>
                                     <input type="hidden" name="teamId" th:value="${row.team.id}"/>
                                     <select name="place" class="form-control"
-                                            style="width:90px;padding:0.25rem 0.4rem;font-size:0.85rem;"
+                                            style="width:110px;padding:0.25rem 0.4rem;font-size:0.85rem;"
                                             onchange="this.form.submit()">
-                                        <option value="" th:selected="${row.team.prizePlace == null}">—</option>
-                                        <option value="1"
-                                                th:selected="${row.team.prizePlace != null and row.team.prizePlace == 1}">
+                                        <option value="" th:selected="${row.team.prizePlace == null or row.team.prizePlace == ''}">—</option>
+                                        <option value="1-е место"
+                                                th:selected="${row.team.prizePlace == '1' or row.team.prizePlace == '1-е место'}">
                                             🥇 1-е
                                         </option>
-                                        <option value="2"
-                                                th:selected="${row.team.prizePlace != null and row.team.prizePlace == 2}">
+                                        <option value="2-е место"
+                                                th:selected="${row.team.prizePlace == '2' or row.team.prizePlace == '2-е место'}">
                                             🥈 2-е
                                         </option>
-                                        <option value="3"
-                                                th:selected="${row.team.prizePlace != null and row.team.prizePlace == 3}">
+                                        <option value="3-е место"
+                                                th:selected="${row.team.prizePlace == '3' or row.team.prizePlace == '3-е место'}">
                                             🥉 3-е
                                         </option>
                                     </select>

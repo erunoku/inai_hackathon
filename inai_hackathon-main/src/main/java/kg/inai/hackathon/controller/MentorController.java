@@ -66,7 +66,10 @@ public class MentorController {
         long remaining = total - reviewed;
 
         List<Team> filtered = allAssigned.stream().filter(t -> switch (filter) {
-            case "unreviewed" -> t.getStatus() == TeamStatus.IN_REVIEW || t.getStatus() == TeamStatus.SUBMITTED;
+            case "unreviewed" -> t.getStatus() == TeamStatus.IN_REVIEW
+                    || t.getStatus() == TeamStatus.SUBMITTED
+                    || t.getStatus() == TeamStatus.DRAFT;
+            case "DRAFT" -> t.getStatus() == TeamStatus.DRAFT;
             case "APPROVED" -> t.getStatus().isAtLeastApproved();
             case "REJECTED" -> t.getStatus() == TeamStatus.REJECTED;
             case "REWORK" -> t.getStatus() == TeamStatus.REWORK;

@@ -1,5 +1,6 @@
 package kg.inai.hackathon.controller;
 
+import jakarta.servlet.http.HttpServletRequest;
 import kg.inai.hackathon.entity.User;
 import kg.inai.hackathon.entity.enums.Role;
 import kg.inai.hackathon.repository.UserRepository;
@@ -30,8 +31,11 @@ public class GlobalModelAdvice {
     }
 
     @ModelAttribute
-    public void addCommonAttributes(Authentication authentication, Model model) {
+    public void addCommonAttributes(HttpServletRequest request, Authentication authentication, Model model) {
         model.addAttribute("timeUtils", timeUtils);
+        boolean isAdminArea = request != null && request.getRequestURI() != null
+                && request.getRequestURI().startsWith("/admin");
+        model.addAttribute("isAdminArea", isAdminArea);
         if (authentication != null && authentication.isAuthenticated()
                 && authentication.getPrincipal() instanceof CustomUserDetailsService.CustomUserPrincipal principal) {
             User user = userRepository.findById(principal.getUser().getId()).orElse(principal.getUser());

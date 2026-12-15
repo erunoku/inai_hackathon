@@ -31,6 +31,8 @@
             <div style="display:flex;gap:0.4rem;flex-wrap:wrap;">
                 <a th:href="@{/mentor/room(filter='unreviewed', sort=${sort})}" class="btn btn-sm"
                    th:classappend="${filter == 'unreviewed'} ? 'btn-primary' : 'btn-outline'">Не проверено</a>
+                <a th:href="@{/mentor/room(filter='DRAFT', sort=${sort})}" class="btn btn-sm"
+                   th:classappend="${filter == 'DRAFT'} ? 'btn-primary' : 'btn-outline'">Черновики</a>
                 <a th:href="@{/mentor/room(filter='all', sort=${sort})}" class="btn btn-sm"
                    th:classappend="${filter == 'all'} ? 'btn-primary' : 'btn-outline'">Все</a>
                 <a th:href="@{/mentor/room(filter='APPROVED', sort=${sort})}" class="btn btn-sm"
@@ -59,6 +61,7 @@
                 <thead>
                 <tr>
                     <th>Команда</th>
+                    <th>Блок</th>
                     <th>Участников</th>
                     <th>Учебное заведение</th>
                     <th>Отправлено</th>
@@ -70,6 +73,12 @@
                 <tbody>
                 <tr th:each="t : ${teams}">
                     <td><strong th:text="${t.name}"></strong></td>
+                    <td>
+                        <span th:if="${t.mentorBlock != null and !t.mentorBlock.isBlank()}"
+                              class="badge badge-info" th:text="${t.mentorBlock}"></span>
+                        <span th:if="${t.mentorBlock == null or t.mentorBlock.isBlank()}"
+                              style="color:var(--muted);">—</span>
+                    </td>
                     <td th:text="${t.members.size()}"></td>
                     <td th:text="${t.teamlead.institution}"></td>
                     <td th:text="${!t.submissions.isEmpty() ? timeUtils.formatBishkek(t.submissions[0].submittedAt) : '—'}"></td>

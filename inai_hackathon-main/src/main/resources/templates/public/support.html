@@ -3,10 +3,19 @@
 <head th:replace="~{fragments/layout :: head('Техподдержка')}"></head>
 <body>
 <div th:replace="~{fragments/layout :: navbar}"></div>
-<main class="container" style="max-width:720px;">
+<main class="container" style="max-width:760px;">
     <div th:replace="~{fragments/layout :: alerts}"></div>
     <div class="card">
-        <h1 class="card-title">Техническая поддержка</h1>
+        <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:0.75rem;flex-wrap:wrap;margin-bottom:0.5rem;">
+            <div>
+                <h1 class="card-title" style="margin-bottom:0.25rem;">🛡 Поддержка администрации</h1>
+                <p style="margin:0;color:var(--muted);font-size:0.9rem;">Организационные и технические вопросы для администрации платформы.</p>
+            </div>
+            <div sec:authorize="isAuthenticated()" style="display:flex;gap:0.45rem;flex-wrap:wrap;">
+                <a th:href="@{/chat(tab='mentor')}" class="btn btn-sm btn-outline">🎓 Чат с ментором</a>
+                <a th:href="@{/chat(tab='general')}" class="btn btn-sm btn-outline">🌐 Общий чат</a>
+            </div>
+        </div>
         <p style="color:var(--muted);" th:text="${supportContacts}"></p>
         <form method="post" th:action="@{/support}">
             <div class="form-group" sec:authorize="isAnonymous()">
@@ -23,6 +32,34 @@
             </div>
             <button type="submit" class="btn btn-primary">Отправить обращение</button>
         </form>
+    </div>
+
+    <div class="card" sec:authorize="isAuthenticated()">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:0.75rem;flex-wrap:wrap;margin-bottom:0.75rem;">
+            <h2 class="card-title" style="margin:0;">Мои обращения в администрацию</h2>
+            <a th:href="@{/chat(tab='support')}" class="btn btn-sm btn-primary">Открыть все в чате &rarr;</a>
+        </div>
+        <div th:if="${myTickets == null or myTickets.isEmpty()}" style="color:var(--muted);font-size:0.9rem;">
+            У вас пока нет обращений. Вы можете создать обращение выше или сразу написать в чат.
+        </div>
+        <div th:if="${myTickets != null and !myTickets.isEmpty()}" style="display:flex;flex-direction:column;gap:0.65rem;">
+            <div th:each="t : ${myTickets}" class="chat-inline-msg" style="display:flex;justify-content:space-between;align-items:center;gap:0.75rem;flex-wrap:wrap;">
+                <div style="min-width:0;flex:1;">
+                    <div style="display:flex;align-items:center;gap:0.5rem;flex-wrap:wrap;">
+                        <strong th:text="'#' + ${t.id} + ' ' + ${t.subject}">Тема</strong>
+                        <span th:if="${t.status.name() == 'NEW'}" class="badge badge-danger">Новое</span>
+                        <span th:if="${t.status.name() == 'IN_PROGRESS'}" class="badge badge-warning">В работе</span>
+                        <span th:if="${t.status.name() == 'CLOSED'}" class="badge badge-muted">Закрыто</span>
+                    </div>
+                    <div style="font-size:0.82rem;color:var(--muted);margin-top:0.2rem;"
+                         th:text="${timeUtils.formatBishkek(t.createdAt)}">Дата</div>
+                    <div th:if="${t.reply != null and !t.reply.isBlank()}"
+                         style="font-size:0.85rem;color:var(--success);margin-top:0.25rem;"
+                         th:text="'Ответ: ' + ${t.reply}">Ответ</div>
+                </div>
+                <a th:href="@{/chat(tab='support',ticketId=${t.id})}" class="btn btn-sm btn-outline">Открыть диалог</a>
+            </div>
+        </div>
     </div>
 </main>
 <div th:replace="~{fragments/layout :: footer}"></div>

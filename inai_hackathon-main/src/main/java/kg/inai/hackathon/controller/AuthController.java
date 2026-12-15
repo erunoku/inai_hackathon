@@ -177,6 +177,7 @@ public class AuthController {
         User user = userRepository.findById(p.getUser().getId()).orElse(p.getUser());
         Set<Role> roles = user.getRoles().stream().map(r -> r.getRole()).collect(Collectors.toSet());
         model.addAttribute("roles", roles);
+        model.addAttribute("isAdmin", roles.contains(Role.ADMIN));
         return "auth/workspace";
     }
 }

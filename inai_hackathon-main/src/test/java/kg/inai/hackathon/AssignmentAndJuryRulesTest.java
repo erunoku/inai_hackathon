@@ -102,6 +102,8 @@ class AssignmentAndJuryRulesTest {
         r2.setHackathon(hackathon);
 
         when(teamRepository.findByHackathonIdAndStatus(1L, TeamStatus.SUBMITTED)).thenReturn(List.of(team1, team2));
+        when(teamRepository.findByHackathonIdAndStatus(1L, TeamStatus.DRAFT)).thenReturn(List.of());
+        when(teamRepository.findByHackathonIdAndStatus(1L, TeamStatus.IN_REVIEW)).thenReturn(List.of());
         when(mentorAssignmentRepository.findByTeamIdAndActiveTrue(anyLong())).thenReturn(List.of());
         when(userRoleRepository.findByRoleAndHackathonId(Role.MENTOR, 1L)).thenReturn(List.of(r1, r2));
         when(mentorAssignmentRepository.findByMentorIdAndTeamHackathonIdAndActiveTrue(10L, 1L)).thenReturn(List.of());

@@ -211,11 +211,6 @@
                         <div>
                             <strong th:text="${j.fullName}"></strong>
                             <span style="color:var(--muted);font-size:0.9rem;" th:text="' · ' + ${j.email}"></span>
-                            <!-- Conflict badge -->
-                            <span th:if="${j.conflictDeclarations != null and !j.conflictDeclarations.isEmpty()}"
-                                  class="badge badge-warning" style="margin-left:0.5rem;"
-                                  th:text="'⚠ ' + ${j.conflictDeclarations.size()} + ' конфликт(а)'">
-                            </span>
                         </div>
                         <span th:with="assigned=${poolAssignments != null ? poolAssignments[j.id] : null}"
                               class="badge badge-info"
@@ -234,7 +229,7 @@
                              style="display:flex;flex-wrap:wrap;gap:0.4rem;margin-bottom:0.75rem;">
                             <span th:each="t : ${assigned}"
                                   style="display:inline-flex;align-items:center;gap:0.3rem;
-                                         background:var(--surface2,#f1f5f9);border-radius:4px;
+                                         background:var(--bg-elevated);border:1px solid var(--border);border-radius:4px;
                                          padding:0.2rem 0.5rem;font-size:0.85rem;">
                                 <span th:text="${t.name}"></span>
                                 <!-- Remove from pool button -->

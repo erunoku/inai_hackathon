@@ -122,44 +122,34 @@
                                       style="margin-left:0.4rem;color:#22c55e;font-size:0.75rem;">✔ ответ</span>
                             </td>
 
-                            <td th:text="${ticket.email}"></td>
+                            <td th:text="${ticket.contactEmail}"></td>
 
                             <td>
-                                <span th:if="${ticket.phone != null}" th:text="${ticket.phone}"></span>
-                                <span th:unless="${ticket.phone != null}" style="color:#9ca3af;">—</span>
+                                <span th:if="${ticket.user != null and ticket.user.phone != null}" th:text="${ticket.user.phone}"></span>
+                                <span th:unless="${ticket.user != null and ticket.user.phone != null}" style="color:var(--muted);">—</span>
                             </td>
 
                             <!-- Status badge -->
                             <td>
-                                <span th:if="${ticket.status.name() == 'NEW'}"
-                                      class="badge"
-                                      style="background:#fef2f2;color:#ef4444;border:1px solid #fca5a5;">
-                                    Новое
-                                </span>
-                                <span th:if="${ticket.status.name() == 'IN_PROGRESS'}"
-                                      class="badge"
-                                      style="background:#fff7ed;color:#f97316;border:1px solid #fdba74;">
-                                    В работе
-                                </span>
-                                <span th:if="${ticket.status.name() == 'CLOSED'}"
-                                      class="badge"
-                                      style="background:#f9fafb;color:#6b7280;border:1px solid #d1d5db;">
-                                    Закрыто
-                                </span>
+                                <span th:if="${ticket.status.name() == 'NEW'}" class="badge badge-danger">Новое</span>
+                                <span th:if="${ticket.status.name() == 'IN_PROGRESS'}" class="badge badge-warning">В работе</span>
+                                <span th:if="${ticket.status.name() == 'CLOSED'}" class="badge badge-muted">Закрыто</span>
                             </td>
 
                             <!-- Assigned to -->
                             <td>
                                 <span th:if="${ticket.assignedTo != null}" th:text="${ticket.assignedTo.fullName}"></span>
-                                <span th:unless="${ticket.assignedTo != null}" style="color:#9ca3af;">Не назначен</span>
+                                <span th:unless="${ticket.assignedTo != null}" style="color:var(--muted);">Не назначен</span>
                             </td>
 
                             <!-- Created date -->
                             <td style="font-size:0.8rem;white-space:nowrap;"
-                                th:text="${#temporals.format(ticket.createdAt, 'dd.MM.yyyy HH:mm')}"></td>
+                                th:text="${timeUtils.formatBishkek(ticket.createdAt)}"></td>
 
-                            <!-- Toggle button -->
-                            <td onclick="event.stopPropagation()">
+                            <!-- Toggle & Chat buttons -->
+                            <td onclick="event.stopPropagation()" style="display:flex;gap:0.35rem;flex-wrap:wrap;">
+                                <a th:href="@{/chat(tab='support',ticketId=${ticket.id})}"
+                                   class="btn btn-sm btn-primary" title="Открыть чат по обращению">💬 В чат</a>
                                 <button type="button"
                                         class="btn btn-sm btn-secondary"
                                         th:attr="onclick='toggleDetail(' + ${ticket.id} + ')'">
@@ -183,14 +173,14 @@
 
                                         <div th:if="${ticket.reply != null and !ticket.reply.isBlank()}"
                                              style="margin-top:1rem;">
-                                            <h4 style="margin:0 0 0.5rem;color:#16a34a;">Текущий ответ</h4>
+                                            <h4 style="margin:0 0 0.5rem;color:var(--success);">Текущий ответ</h4>
                                             <div class="card"
-                                                 style="background:#f0fdf4;border-left:3px solid #22c55e;padding:0.75rem 1rem;white-space:pre-wrap;font-size:0.9rem;max-height:10rem;overflow-y:auto;"
+                                                 style="background:var(--success-bg);color:var(--text);border-left:3px solid var(--success);padding:0.75rem 1rem;white-space:pre-wrap;font-size:0.9rem;max-height:10rem;overflow-y:auto;"
                                                  th:text="${ticket.reply}"></div>
                                         </div>
 
-                                        <div th:if="${ticket.closedAt != null}" style="margin-top:0.75rem;color:#6b7280;font-size:0.8rem;">
-                                            Закрыто: <span th:text="${#temporals.format(ticket.closedAt, 'dd.MM.yyyy HH:mm')}"></span>
+                                        <div th:if="${ticket.closedAt != null}" style="margin-top:0.75rem;color:var(--muted);font-size:0.8rem;">
+                                            Закрыто: <span th:text="${timeUtils.formatBishkek(ticket.closedAt)}"></span>
                                         </div>
                                     </div>
 
@@ -215,7 +205,7 @@
 
                                                 <div class="form-group" style="margin-top:0.5rem;">
                                                     <label>Новый статус</label>
-                                                    <select class="form-control" name="newStatus">
+                                                    <select class="form-control" name="status">
                                                         <option value="NEW"
                                                                 th:selected="${ticket.status.name() == 'NEW'}">
                                                             Новое
