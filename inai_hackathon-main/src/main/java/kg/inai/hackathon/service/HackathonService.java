@@ -195,14 +195,32 @@ public class HackathonService {
     @Transactional
     public void changeStage(User admin, Long id, HackathonStatus newStatus) {
         Hackathon h = getById(id);
-        if (newStatus == HackathonStatus.PUBLISHED) {
+        HackathonStatus current = h.getStatus();
+        if (newStatus == null || newStatus == current) {
+            return;
+        }
+        // «Завершён» и «Архив» выставляются только своими действиями с проверками
+        if (newStatus == HackathonStatus.FINISHED) {
+            throw new IllegalStateException("Статус «Завершён» устанавливается публикацией результатов на экране «Результаты»");
+        }
+        if (newStatus == HackathonStatus.ARCHIVED) {
+            throw new IllegalStateException("Архивирование выполняется кнопкой «Архивировать» с подтверждением названия (БП-05)");
+        }
+        if (current == HackathonStatus.FINISHED || current == HackathonStatus.ARCHIVED) {
+            throw new IllegalStateException("Этап завершённого или архивного хакатона не меняется. Для правки результатов снимите их с публикации");
+        }
+        if (newStatus == HackathonStatus.DRAFT && teamRepository.countByHackathonId(id) > 0) {
+            throw new IllegalStateException("Нельзя вернуть в черновик хакатон, в котором уже есть команды");
+        }
+        // БП-01: выйти из черновика можно только с суммой весов ровно 100 %
+        if (current == HackathonStatus.DRAFT || newStatus == HackathonStatus.PUBLISHED) {
             int weightSum = criterionRepository.findByHackathonIdOrderBySortOrderAsc(id).stream()
                     .mapToInt(Criterion::getWeight).sum();
             if (weightSum != 100) {
-                throw new IllegalStateException("Сумма весов критериев должна быть 100%");
+                throw new IllegalStateException("Сумма весов критериев должна быть 100% (сейчас " + weightSum + "%)");
             }
         }
-        String old = h.getStatus().name();
+        String old = current.name();
         h.setStatus(newStatus);
         hackathonRepository.save(h);
         auditService.log(admin, "HACKATHON_STAGE", "hackathon", id, old, newStatus.name());

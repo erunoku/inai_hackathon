@@ -42,9 +42,10 @@
                             <form th:if="${h.status.name() == 'DRAFT'}" method="post" th:action="@{/admin/hackathons/{id}/publish(id=${h.id})}">
                                 <button type="submit" class="btn btn-sm btn-success">Опубликовать</button>
                             </form>
-                            <form method="post" th:action="@{/admin/hackathons/{id}/stage(id=${h.id})}" style="display:flex;gap:0.25rem;">
+                            <form th:if="${h.status.name() != 'FINISHED' and h.status.name() != 'ARCHIVED'}" method="post"
+                                  th:action="@{/admin/hackathons/{id}/stage(id=${h.id})}" style="display:flex;gap:0.25rem;">
                                 <select name="status" class="form-control" style="padding:0.2rem;font-size:0.8rem;width:auto;">
-                                    <option th:each="st : ${statuses}" th:value="${st}" th:text="${st.label}" th:selected="${st == h.status}"></option>
+                                    <option th:each="st : ${stageOptions}" th:value="${st}" th:text="${st.label}" th:selected="${st == h.status}"></option>
                                 </select>
                                 <button type="submit" class="btn btn-sm btn-outline">Сменить</button>
                             </form>

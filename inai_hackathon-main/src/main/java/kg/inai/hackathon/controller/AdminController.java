@@ -11,6 +11,7 @@ import kg.inai.hackathon.util.CsvExportHelper;
 import kg.inai.hackathon.util.TimeUtils;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
 import org.springframework.security.core.Authentication;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
@@ -256,6 +257,9 @@ public class AdminController {
         model.addAttribute("teamCounts", teamCounts);
         model.addAttribute("memberCounts", memberCounts);
         model.addAttribute("statuses", HackathonStatus.values());
+        // Этапы для ручного переключения: «Завершён» и «Архив» — только своими действиями
+        model.addAttribute("stageOptions", List.of(HackathonStatus.DRAFT, HackathonStatus.PUBLISHED,
+                HackathonStatus.RUNNING, HackathonStatus.MENTORING, HackathonStatus.JUDGING));
         return "admin/hackathons";
     }
 
@@ -588,9 +592,10 @@ public class AdminController {
     @PostMapping("/users/{id}/reset-password")
     public String adminResetPassword(@PathVariable Long id, Authentication auth, RedirectAttributes ra) {
         User u = userRepository.findById(id).orElseThrow(() -> new IllegalArgumentException("Пользователь не найден"));
-        String token = userService.createResetToken(u.getEmail());
+        // Пароль и токен администратор не видит (ТЗ 7.5, правило 2): ссылка уходит только на почту пользователя
+        userService.createResetToken(u.getEmail());
         auditService.log(getAdmin(auth), "ADMIN_RESET_PWD", "user", id, null, "Отправлена ссылка сброса");
-        ra.addFlashAttribute("success", "Одноразовая ссылка сброса отправлена пользователю (токен: " + token + ")");
+        ra.addFlashAttribute("success", "Одноразовая ссылка для сброса пароля отправлена на почту пользователя");
         return "redirect:/admin/users/" + id;
     }
 
@@ -805,8 +810,12 @@ public class AdminController {
     }
 
     @PostMapping("/mentors/grant")
-    public String grantMentor(@RequestParam Long userId, @RequestParam Long hackathonId,
+    public String grantMentor(@RequestParam(required = false) Long userId, @RequestParam Long hackathonId,
                               Authentication auth, RedirectAttributes ra) {
+        if (userId == null) {
+            ra.addFlashAttribute("error", "Выберите пользователя из списка");
+            return "redirect:/admin/mentors?hackathonId=" + hackathonId;
+        }
         try {
             userService.grantRole(getAdmin(auth), userId, Role.MENTOR, hackathonId);
             ra.addFlashAttribute("success", "Ментор назначен");
@@ -1178,8 +1187,12 @@ public class AdminController {
     }
 
     @PostMapping("/jury/grant")
-    public String grantJury(@RequestParam Long userId, @RequestParam Long hackathonId,
+    public String grantJury(@RequestParam(required = false) Long userId, @RequestParam Long hackathonId,
                             Authentication auth, RedirectAttributes ra) {
+        if (userId == null) {
+            ra.addFlashAttribute("error", "Выберите пользователя из списка");
+            return "redirect:/admin/jury?hackathonId=" + hackathonId;
+        }
         try {
             userService.grantRole(getAdmin(auth), userId, Role.JURY, hackathonId);
             ra.addFlashAttribute("success", "Член жюри назначен");
@@ -1401,6 +1414,32 @@ public class AdminController {
     }
 
     // А-11. Журнал действий
+    private Page<AuditLog> searchAudit(String actor, String action, String entity,
+                                       String dateFrom, String dateTo, Pageable pageable) {
+        String a = normalizeSearch(actor);
+        String ac = normalizeSearch(action);
+        String en = normalizeSearch(entity);
+        Instant from = parseFilterDate(dateFrom);
+        Instant to = parseFilterDate(dateTo);
+        return auditLogRepository.search(
+                a != null ? "%" + a.toLowerCase() + "%" : null,
+                ac != null ? "%" + ac.toLowerCase() + "%" : null,
+                en != null ? en.toLowerCase() : null,
+                from,
+                to != null ? to.plus(1, ChronoUnit.DAYS) : null,   // «по дату» включительно
+                pageable);
+    }
+
+    /** Дата фильтра (yyyy-MM-dd) — начало суток по Бишкеку; некорректная дата игнорируется. */
+    private static Instant parseFilterDate(String value) {
+        if (value == null || value.isBlank()) return null;
+        try {
+            return java.time.LocalDate.parse(value.trim()).atStartOfDay(TimeUtils.BISHKEK_ZONE).toInstant();
+        } catch (Exception ex) {
+            return null;
+        }
+    }
+
     @GetMapping("/audit")
     public String audit(@RequestParam(required = false) String actor,
                         @RequestParam(required = false) String action,
@@ -1409,34 +1448,35 @@ public class AdminController {
                         @RequestParam(required = false) String dateTo,
                         @RequestParam(defaultValue = "0") int page,
                         Model model) {
-        String actorQ = normalizeSearch(actor);
-        String actionQ = normalizeSearch(action);
-        String entityQ = normalizeSearch(entity);
-        String actorLower = actorQ != null ? actorQ.toLowerCase() : null;
-        String actionLower = actionQ != null ? actionQ.toLowerCase() : null;
-
-        Page<AuditLog> logsPage = auditLogRepository.findAllByOrderByCreatedAtDesc(PageRequest.of(page, 25));
-        List<AuditLog> filtered = logsPage.getContent().stream()
-                .filter(l -> actorLower == null || containsIgnoreCase(l.getActorName(), actorLower))
-                .filter(l -> actionLower == null || containsIgnoreCase(l.getAction(), actionLower))
-                .filter(l -> entityQ == null || (l.getEntity() != null && l.getEntity().equalsIgnoreCase(entityQ)))
-                .toList();
-        model.addAttribute("logs", filtered);
-        model.addAttribute("currentPage", page);
+        int size = 25;
+        Page<AuditLog> logsPage = searchAudit(actor, action, entity, dateFrom, dateTo,
+                PageRequest.of(Math.max(0, page), size));
+        if (logsPage.getTotalPages() > 0 && page >= logsPage.getTotalPages()) {
+            logsPage = searchAudit(actor, action, entity, dateFrom, dateTo,
+                    PageRequest.of(logsPage.getTotalPages() - 1, size));
+        }
+        model.addAttribute("logs", logsPage.getContent());
+        model.addAttribute("totalCount", logsPage.getTotalElements());
+        model.addAttribute("currentPage", logsPage.getNumber());
         model.addAttribute("totalPages", Math.max(1, logsPage.getTotalPages()));
-        model.addAttribute("filterActor", actorQ);
-        model.addAttribute("filterAction", actionQ);
-        model.addAttribute("filterEntity", entityQ);
+        model.addAttribute("filterActor", normalizeSearch(actor));
+        model.addAttribute("filterAction", normalizeSearch(action));
+        model.addAttribute("filterEntity", normalizeSearch(entity));
         model.addAttribute("filterDateFrom", dateFrom);
         model.addAttribute("filterDateTo", dateTo);
         return "admin/audit";
     }
 
     @GetMapping("/audit/export")
-    public void exportAudit(HttpServletResponse response) throws IOException {
+    public void exportAudit(@RequestParam(required = false) String actor,
+                            @RequestParam(required = false) String action,
+                            @RequestParam(required = false) String entity,
+                            @RequestParam(required = false) String dateFrom,
+                            @RequestParam(required = false) String dateTo,
+                            HttpServletResponse response) throws IOException {
         StringBuilder csv = new StringBuilder();
         csv.append(CsvExportHelper.row("Время", "Кто", "Роль", "Действие", "Объект", "ID", "Было", "Стало", "IP"));
-        for (AuditLog l : auditLogRepository.findAllByOrderByCreatedAtDesc(PageRequest.of(0, 500)).getContent()) {
+        for (AuditLog l : searchAudit(actor, action, entity, dateFrom, dateTo, Pageable.unpaged()).getContent()) {
             csv.append(CsvExportHelper.row(
                     TimeUtils.formatBishkek(l.getCreatedAt()),
                     l.getActorName(), l.getActorRole(), l.getAction(), l.getEntity(),

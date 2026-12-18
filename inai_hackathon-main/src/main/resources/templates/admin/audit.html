@@ -131,14 +131,15 @@
                             <th style="min-width:160px;">Действие</th>
                             <th style="min-width:100px;">Тип объекта</th>
                             <th style="width:70px;">ID объ.</th>
-                            <th style="min-width:200px;">Детали</th>
+                            <th style="min-width:160px;">Было</th>
+                            <th style="min-width:160px;">Стало</th>
                             <th style="min-width:110px;">IP-адрес</th>
                         </tr>
                     </thead>
                     <tbody>
                         <!-- Empty state -->
                         <tr th:if="${logs.empty}">
-                            <td colspan="9" style="text-align:center;padding:2rem;color:var(--muted);">
+                            <td colspan="10" style="text-align:center;padding:2rem;color:var(--muted);">
                                 📋 Записи аудита не найдены. Попробуйте изменить фильтры.
                             </td>
                         </tr>
@@ -170,19 +171,19 @@
                             <td>
                                 <span th:if="${log.actorRole == null}" class="badge" style="background:var(--muted);">—</span>
 
-                                <span th:if="${log.actorRole != null and log.actorRole == 'ADMIN'}"
+                                <span th:if="${log.actorRole != null and log.actorRole.contains('ADMIN')}"
                                       class="badge badge-danger">ADMIN</span>
 
-                                <span th:if="${log.actorRole != null and log.actorRole == 'JURY'}"
+                                <span th:if="${log.actorRole != null and !log.actorRole.contains('ADMIN') and log.actorRole.contains('JURY')}"
                                       class="badge badge-warning">JURY</span>
 
-                                <span th:if="${log.actorRole != null and log.actorRole == 'MENTOR'}"
+                                <span th:if="${log.actorRole != null and !log.actorRole.contains('ADMIN') and !log.actorRole.contains('JURY') and log.actorRole.contains('MENTOR')}"
                                       class="badge badge-info">MENTOR</span>
 
                                 <span th:if="${log.actorRole != null
-                                              and log.actorRole != 'ADMIN'
-                                              and log.actorRole != 'JURY'
-                                              and log.actorRole != 'MENTOR'}"
+                                              and !log.actorRole.contains('ADMIN')
+                                              and !log.actorRole.contains('JURY')
+                                              and !log.actorRole.contains('MENTOR')}"
                                       class="badge badge-secondary"
                                       th:text="${log.actorRole}">USER</span>
                             </td>
@@ -198,7 +199,14 @@
                             <td style="font-size:0.8rem;color:var(--muted);"
                                 th:text="${log.entityId != null ? '#' + log.entityId : '—'}">—</td>
 
-                            <!-- Detail (truncated to 80 chars) -->
+                            <!-- Old value (ТЗ 7.11) -->
+                            <td style="font-size:0.8rem;" th:title="${log.oldValue}">
+                                <span th:if="${log.oldValue == null or #strings.isEmpty(log.oldValue)}" style="color:var(--muted);">—</span>
+                                <span th:unless="${log.oldValue == null or #strings.isEmpty(log.oldValue)}"
+                                      th:text="${#strings.length(log.oldValue) > 80 ? #strings.substring(log.oldValue, 0, 80) + '…' : log.oldValue}">—</span>
+                            </td>
+
+                            <!-- New value (truncated to 80 chars) -->
                             <td style="font-size:0.8rem;"
                                 th:if="${log.newValue == null or #strings.isEmpty(log.newValue)}">
                                 <span style="color:var(--muted);">—</span>
